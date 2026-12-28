@@ -1,37 +1,32 @@
-# grain-cli (`grain-cli-0000`)
+# grain-cli (`grain-cli-0001`)
 
-**`grain-cli`** is the standalone zero-dependency Go CLI for [`grain-ai`](https://github.com/imjunseong958-droid/grain-ai) (`grain-0000`), communicating with the `graind` Rust runtime daemon over the NDJSON JSON-RPC 2.0 wire protocol (`grain-rpc/0000`) via stdio, Unix domain sockets, or TCP.
-
-## Why It Lives in Its Own Go Repo
-
-- **Zero External Dependencies:** Pure Go standard library (`go 1.24`), fast single-binary builds, clean separation from the Rust cognitive kernel and Lean 4 proofs.
-- **Lean-Verified Wire Parity:** `lean/GrainCliProofs.lean` proves CLI clamp bounds, command allowlists, and transport guards with zero external Lean packages and `axioms=[]`, exporting `lean/golden_witnesses.json` checked bit-for-bit by `go test -race ./...` and CI.
+**`grain-cli`** is the standalone zero-dependency Go CLI for [`grain-ai`](https://github.com/imjunseong958-droid/grain-ai) (`grain-0001`), communicating with `graind` over NDJSON JSON-RPC 2.0 (`grain-rpc/0001`) via stdio, Unix domain sockets, or TCP.
 
 ## Build, Run & Verify
 
 ```bash
-# Build & test grain-cli
 go vet ./...
 go test -v -race ./...
 go build -o ./bin/grain ./cmd/grain
 
-# Auto-spawns sibling ../grain-ai/target/release/graind over stdio (or set GRAIND_BIN / --graind)
-./bin/grain version
-./bin/grain verify
-./bin/grain geo poincare --depth 5 --tau 2.2
-./bin/grain alg ntt --p 5,12,3,8 --q 7,1,9,4
-./bin/grain alg farkas --a "1,1;-1,0;0,-1" --b "1,-2,0"
-./bin/grain logic burnside --kind graph --n 5
-./bin/grain mem byzantine --msg 42,137,255,7 --corrupt 1,6
+# Manage persistent background graind daemon
+./bin/grain daemon start
+./bin/grain daemon status
+./bin/grain --socket /tmp/graind.sock fock write --key ntt --value "998244353 primitive root 3" --tags algebra
+./bin/grain --socket /tmp/graind.sock fock query --q "998244353"
+./bin/grain --socket /tmp/graind.sock site scan --root ../grain-ai
+./bin/grain --socket /tmp/graind.sock site query --q "FockRetrievalStore"
+./bin/grain daemon stop
 
-# Or talk to a running graind daemon over Unix socket or TCP
-./bin/grain --socket /tmp/graind.sock ping
-./bin/grain --tcp 127.0.0.1:7440 verify
+# Or run stateless commands over auto-spawned stdio
+./bin/grain verify
+./bin/grain physics llb --steps 50
+./bin/grain lang pregroup
+./bin/grain sym risch --poly 0,0,1 --a 1
+./bin/grain prover verify --code 'theorem grain_ok : 2 + 2 = 4 := rfl'
 
 # Verify pure zero-axiom Lean 4 protocol proofs & golden witnesses
 (cd lean && lake build GrainCliProofs && lake env lean --run ExportWitnesses.lean | diff -u golden_witnesses.json -)
 ```
 
-## Versioning
-
-CLI releases and wire protocols use 4-digit zero-padded serials starting at `0000` (`grain-cli-0000`, `grain-rpc/0000`), matching `grain-ai`.
+Releases and wire protocols follow 4-digit zero-padded serials (`grain-cli-0001`, `grain-rpc/0001`), matching `grain-ai`.
