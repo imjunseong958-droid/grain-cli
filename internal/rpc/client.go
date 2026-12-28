@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	CLIVersionSerial = "grain-cli-0004"
-	EngineTarget     = "grain-0004"
-	ProtocolVersion  = "grain-rpc/0004"
+	CLIVersionSerial = "grain-cli-0005"
+	EngineTarget     = "grain-0005"
+	ProtocolVersion  = "grain-rpc/0005"
 )
 
 // ClampTreeDepth clamps Poincaré tree depth into [1, 10] (matching Lean 4 GrainCliProofs & grain-ai).
@@ -105,11 +105,16 @@ func ClampLoopSteps(s int) int {
 	return s
 }
 
+// CanPromoteRSI checks the monotone zero-SGD/zero-KV RSI promotion gate (matching Lean 4 & grain-ai).
+func CanPromoteRSI(prevPassed, currPassed int, sgdSteps, kvBytes uint64) bool {
+	return prevPassed <= currPassed && sgdSteps == 0 && kvBytes == 0
+}
+
 // IsValidCommandGroup validates top-level CLI domain commands (matching Lean 4 GrainCliProofs).
 func IsValidCommandGroup(cmd string) bool {
 	switch cmd {
 	case "version", "ping", "health", "verify", "daemon",
-		"agent", "multimodal", "verifier", "kernel", "swe", "pcwc",
+		"agent", "multimodal", "rsi", "verifier", "kernel", "swe", "pcwc",
 		"fock", "site", "port", "audio", "physics", "vision", "lang", "sym", "prover",
 		"geo", "alg", "logic", "mem", "rpc":
 		return true
