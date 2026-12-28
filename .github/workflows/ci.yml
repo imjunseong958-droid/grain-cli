@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - name: Run go vet
+        run: go vet ./...
+      - name: Run go test -v -race
+        run: go test -v -race ./...
+      - name: Build grain binary
+        run: go build -o ./bin/grain ./cmd/grain
+
+  lean-proofs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan and Lean 4
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+      - name: Build GrainCliProofs, enforce zero axioms & verify golden witnesses
+        working-directory: lean
+        run: |
+          lake build GrainCliProofs | tee build.log
+          if grep -q "sorryAx" build.log; then
+            echo "ERROR: sorryAx detected in Lean proof output"
+            exit 1
+          fi
+          grep -q "Build completed successfully." build.log
+          lake env lean --stdin <<'EOF' | tee axioms.log
+          import GrainCliProofs
+          #print axioms GrainCliProofs.clampTreeDepth_in_range_witnesses
+          #print axioms GrainCliProofs.clampChebDegree_in_range_witnesses
+          #print axioms GrainCliProofs.burnside_kind_allowlist_exact
+          #print axioms GrainCliProofs.transport_allowlist_exact
+          #print axioms GrainCliProofs.command_group_allowlist_exact
+          #print axioms GrainCliProofs.clamp_idempotent_witness
+          EOF
+          if grep -q "depends on axioms:" axioms.log; then
+            echo "ERROR: non-empty axioms detected in GrainCliProofs"
+            exit 1
+          fi
+          lake env lean --run ExportWitnesses.lean | diff -u golden_witnesses.json -

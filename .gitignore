@@ -1,0 +1,4 @@
+/bin/
+/lean/.lake
+/lean/build.log
+.DS_Store

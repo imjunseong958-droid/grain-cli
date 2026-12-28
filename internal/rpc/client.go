@@ -1,0 +1,220 @@
+// Package rpc implements the zero-dependency NDJSON JSON-RPC 2.0 client (`grain-rpc/0000`)
+// connecting `grain-cli` to the `graind` Rust runtime daemon over stdio, Unix sockets, or TCP.
+package rpc
+
+import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"os/exec"
+	"sync"
+)
+
+const (
+	CLIVersionSerial = "grain-cli-0000"
+	EngineTarget     = "grain-0000"
+	ProtocolVersion  = "grain-rpc/0000"
+)
+
+// ClampTreeDepth clamps Poincaré tree depth into [1, 10] (matching Lean 4 GrainCliProofs & grain-ai).
+func ClampTreeDepth(d int) int {
+	if d < 1 {
+		return 1
+	}
+	if d > 10 {
+		return 10
+	}
+	return d
+}
+
+// ClampChebDegree clamps Chebyshev spectral degree into [4, 256] (matching Lean 4 GrainCliProofs & grain-ai).
+func ClampChebDegree(deg int) int {
+	if deg < 4 {
+		return 4
+	}
+	if deg > 256 {
+		return 256
+	}
+	return deg
+}
+
+// IsValidBurnsideKind validates Burnside symmetry targets (matching Lean 4 GrainCliProofs & grain-ai).
+func IsValidBurnsideKind(kind string) bool {
+	switch kind {
+	case "necklace", "cube", "graph":
+		return true
+	default:
+		return false
+	}
+}
+
+// IsValidCommandGroup validates top-level CLI domain commands (matching Lean 4 GrainCliProofs).
+func IsValidCommandGroup(cmd string) bool {
+	switch cmd {
+	case "version", "ping", "health", "verify", "geo", "alg", "logic", "mem", "rpc":
+		return true
+	default:
+		return false
+	}
+}
+
+// IsValidTransport validates wire transport modes (`stdio`, `unix`, `tcp`).
+func IsValidTransport(t string) bool {
+	switch t {
+	case "stdio", "unix", "tcp":
+		return true
+	default:
+		return false
+	}
+}
+
+// RPCError represents a JSON-RPC 2.0 error returned by `graind`.
+type RPCError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+func (e *RPCError) Error() string {
+	return fmt.Sprintf("grain-rpc error %d: %s", e.Code, e.Message)
+}
+
+type requestEnvelope struct {
+	JSONRPC string `json:"jsonrpc"`
+	ID      uint64 `json:"id"`
+	Method  string `json:"method"`
+	Params  any    `json:"params"`
+}
+
+type responseEnvelope struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      uint64          `json:"id"`
+	Result  json.RawMessage `json:"result"`
+	Error   *RPCError       `json:"error"`
+}
+
+// Client is a concurrency-safe NDJSON JSON-RPC 2.0 client.
+type Client struct {
+	mu      sync.Mutex
+	nextID  uint64
+	writer  io.Writer
+	reader  *bufio.Reader
+	closers []func() error
+}
+
+// NewClient wraps an arbitrary bidirectional stream (used by Unix, TCP, stdio, and unit tests).
+func NewClient(r io.Reader, w io.Writer, closers ...func() error) *Client {
+	return &Client{
+		reader:  bufio.NewReaderSize(r, 64*1024),
+		writer:  w,
+		closers: closers,
+	}
+}
+
+// DialUnix connects to a running `graind serve --socket <path>` daemon.
+func DialUnix(socketPath string) (*Client, error) {
+	conn, err := net.Dial("unix", socketPath)
+	if err != nil {
+		return nil, fmt.Errorf("dial graind unix socket %q: %w", socketPath, err)
+	}
+	return NewClient(conn, conn, conn.Close), nil
+}
+
+// DialTCP connects to a running `graind serve --tcp <addr>` daemon.
+func DialTCP(addr string) (*Client, error) {
+	conn, err := net.Dial("tcp", addr)
+	if err != nil {
+		return nil, fmt.Errorf("dial graind tcp %q: %w", addr, err)
+	}
+	return NewClient(conn, conn, conn.Close), nil
+}
+
+// SpawnStdio launches `graind stdio` as a child subprocess and binds its stdin/stdout.
+func SpawnStdio(graindBin string) (*Client, error) {
+	cmd := exec.Command(graindBin, "stdio")
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, fmt.Errorf("graind stdin pipe: %w", err)
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		_ = stdin.Close()
+		return nil, fmt.Errorf("graind stdout pipe: %w", err)
+	}
+	if err := cmd.Start(); err != nil {
+		_ = stdin.Close()
+		return nil, fmt.Errorf("start graind (%q): %w", graindBin, err)
+	}
+	return NewClient(stdout, stdin, stdin.Close, cmd.Wait), nil
+}
+
+// Close shuts down the underlying transport cleanly.
+func (c *Client) Close() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var firstErr error
+	for _, fn := range c.closers {
+		if err := fn(); err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	c.closers = nil
+	return firstErr
+}
+
+// CallRaw invokes a JSON-RPC 2.0 method and returns the raw JSON result payload.
+func (c *Client) CallRaw(method string, params any) (json.RawMessage, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if params == nil {
+		params = map[string]any{}
+	}
+	c.nextID++
+	req := requestEnvelope{
+		JSONRPC: "2.0",
+		ID:      c.nextID,
+		Method:  method,
+		Params:  params,
+	}
+	payload, err := json.Marshal(req)
+	if err != nil {
+		return nil, fmt.Errorf("marshal request: %w", err)
+	}
+	payload = append(payload, '\n')
+	if _, err := c.writer.Write(payload); err != nil {
+		return nil, fmt.Errorf("write request: %w", err)
+	}
+	line, err := c.reader.ReadBytes('\n')
+	if err != nil {
+		return nil, fmt.Errorf("read response: %w", err)
+	}
+	var resp responseEnvelope
+	if err := json.Unmarshal(line, &resp); err != nil {
+		return nil, fmt.Errorf("unmarshal response: %w", err)
+	}
+	if resp.Error != nil {
+		return nil, resp.Error
+	}
+	if len(resp.Result) == 0 {
+		return nil, errors.New("empty JSON-RPC result")
+	}
+	return resp.Result, nil
+}
+
+// Call invokes a JSON-RPC 2.0 method and decodes the result into `out`.
+func (c *Client) Call(method string, params any, out any) error {
+	raw, err := c.CallRaw(method, params)
+	if err != nil {
+		return err
+	}
+	if out == nil {
+		return nil
+	}
+	if err := json.Unmarshal(raw, out); err != nil {
+		return fmt.Errorf("decode %s result: %w", method, err)
+	}
+	return nil
+}

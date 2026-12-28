@@ -1,0 +1,182 @@
+package rpc
+
+import (
+	"bufio"
+	"encoding/json"
+	"io"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+)
+
+type goldenWitnesses struct {
+	CLIVersionSerial string `json:"cli_version_serial"`
+	ProtocolVersion  string `json:"protocol_version"`
+	ClampTreeDepth   []struct {
+		Input   int `json:"input"`
+		Clamped int `json:"clamped"`
+	} `json:"clamp_tree_depth"`
+	ClampChebDegree []struct {
+		Input   int `json:"input"`
+		Clamped int `json:"clamped"`
+	} `json:"clamp_cheb_degree"`
+	BurnsideKinds []struct {
+		Kind  string `json:"kind"`
+		Valid bool   `json:"valid"`
+	} `json:"burnside_kinds"`
+	CommandGroups []struct {
+		Cmd   string `json:"cmd"`
+		Valid bool   `json:"valid"`
+	} `json:"command_groups"`
+	Transports []struct {
+		Mode  string `json:"mode"`
+		Valid bool   `json:"valid"`
+	} `json:"transports"`
+}
+
+func TestGoMatchesLeanGoldenWitnessesBitForBit(t *testing.T) {
+	path := filepath.Join("..", "..", "lean", "golden_witnesses.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+	var w goldenWitnesses
+	if err := json.Unmarshal(raw, &w); err != nil {
+		t.Fatalf("unmarshal golden_witnesses.json: %v", err)
+	}
+	if w.CLIVersionSerial != CLIVersionSerial {
+		t.Fatalf("cli_version_serial mismatch: got %q want %q", CLIVersionSerial, w.CLIVersionSerial)
+	}
+	if w.ProtocolVersion != ProtocolVersion {
+		t.Fatalf("protocol_version mismatch: got %q want %q", ProtocolVersion, w.ProtocolVersion)
+	}
+	for _, c := range w.ClampTreeDepth {
+		if got := ClampTreeDepth(c.Input); got != c.Clamped {
+			t.Fatalf("ClampTreeDepth(%d) = %d, want %d", c.Input, got, c.Clamped)
+		}
+	}
+	for _, c := range w.ClampChebDegree {
+		if got := ClampChebDegree(c.Input); got != c.Clamped {
+			t.Fatalf("ClampChebDegree(%d) = %d, want %d", c.Input, got, c.Clamped)
+		}
+	}
+	for _, c := range w.BurnsideKinds {
+		if got := IsValidBurnsideKind(c.Kind); got != c.Valid {
+			t.Fatalf("IsValidBurnsideKind(%q) = %v, want %v", c.Kind, got, c.Valid)
+		}
+	}
+	for _, c := range w.CommandGroups {
+		if got := IsValidCommandGroup(c.Cmd); got != c.Valid {
+			t.Fatalf("IsValidCommandGroup(%q) = %v, want %v", c.Cmd, got, c.Valid)
+		}
+	}
+	for _, c := range w.Transports {
+		if got := IsValidTransport(c.Mode); got != c.Valid {
+			t.Fatalf("IsValidTransport(%q) = %v, want %v", c.Mode, got, c.Valid)
+		}
+	}
+}
+
+func TestNDJSONClientRoundtripAndRaceSafety(t *testing.T) {
+	c2sR, c2sW := io.Pipe()
+	s2cR, s2cW := io.Pipe()
+
+	go func() {
+		defer s2cW.Close()
+		scanner := bufio.NewScanner(c2sR)
+		for scanner.Scan() {
+			var req struct {
+				ID     uint64 `json:"id"`
+				Method string `json:"method"`
+			}
+			_ = json.Unmarshal(scanner.Bytes(), &req)
+			var resp []byte
+			if req.Method == "bad.method" {
+				resp, _ = json.Marshal(map[string]any{
+					"jsonrpc": "2.0",
+					"id":      req.ID,
+					"error":   map[string]any{"code": -32601, "message": "not found"},
+				})
+			} else {
+				resp, _ = json.Marshal(map[string]any{
+					"jsonrpc": "2.0",
+					"id":      req.ID,
+					"result":  map[string]any{"echo": req.Method, "id": req.ID},
+				})
+			}
+			_, _ = s2cW.Write(append(resp, '\n'))
+		}
+	}()
+
+	client := NewClient(s2cR, c2sW, c2sW.Close, s2cR.Close)
+	defer client.Close()
+
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			var res map[string]any
+			if err := client.Call("grain.ping", map[string]any{}, &res); err != nil {
+				t.Errorf("ping failed: %v", err)
+			}
+			if res["echo"] != "grain.ping" {
+				t.Errorf("unexpected echo: %v", res)
+			}
+		}()
+	}
+	wg.Wait()
+
+	if _, err := client.CallRaw("bad.method", nil); err == nil {
+		t.Fatalf("expected RPC error for bad.method")
+	}
+}
+
+func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
+	candidates := []string{
+		filepath.Join("..", "..", "..", "grain-ai", "target", "release", "graind"),
+		filepath.Join("..", "..", "..", "grain-ai", "target", "debug", "graind"),
+	}
+	var bin string
+	for _, c := range candidates {
+		if info, err := os.Stat(c); err == nil && !info.IsDir() {
+			bin = c
+			break
+		}
+	}
+	if bin == "" {
+		t.Skip("sibling graind binary not built; skipping live integration test")
+	}
+
+	client, err := SpawnStdio(bin)
+	if err != nil {
+		t.Fatalf("spawn graind: %v", err)
+	}
+	defer client.Close()
+
+	var ver struct {
+		VersionSerial string `json:"version_serial"`
+		Protocol      string `json:"protocol"`
+		SGDSteps      uint64 `json:"sgd_steps"`
+		KVCacheBytes  uint64 `json:"kv_cache_bytes"`
+	}
+	if err := client.Call("grain.version", nil, &ver); err != nil {
+		t.Fatalf("grain.version: %v", err)
+	}
+	if ver.VersionSerial != EngineTarget || ver.Protocol != ProtocolVersion || ver.SGDSteps != 0 || ver.KVCacheBytes != 0 {
+		t.Fatalf("unexpected grain.version payload: %+v", ver)
+	}
+
+	var verify struct {
+		OK     bool `json:"ok"`
+		Passed int  `json:"passed"`
+		Total  int  `json:"total"`
+	}
+	if err := client.Call("grain.verify_all", nil, &verify); err != nil {
+		t.Fatalf("grain.verify_all: %v", err)
+	}
+	if !verify.OK || verify.Passed != 16 || verify.Total != 16 {
+		t.Fatalf("grain.verify_all failed: %+v", verify)
+	}
+}
