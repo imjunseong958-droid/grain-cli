@@ -40,3 +40,7 @@ go build -o ./bin/grain ./cmd/grain
 ```
 
 Releases and wire protocols follow 4-digit zero-padded serials (`grain-cli-0008`, `grain-rpc/0008`), matching `grain-cog`.
+
+## License
+
+Non-commercial research & evaluation use only. Commercial use, hosted SaaS/API deployment, and paid redistribution are prohibited without prior written permission. See [`LICENSE`](./LICENSE).
