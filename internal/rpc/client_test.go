@@ -176,8 +176,25 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("grain.verify_all", nil, &verify); err != nil {
 		t.Fatalf("grain.verify_all: %v", err)
 	}
-	if !verify.OK || verify.Passed != 34 || verify.Total != 34 {
+	if !verify.OK || verify.Passed != 36 || verify.Total != 36 {
 		t.Fatalf("grain.verify_all failed: %+v", verify)
+	}
+
+	// Distributed 8-Node Byzantine RS(8,4) Cluster Quorum Consensus live over stdio
+	var clRes struct {
+		Replicas       int    `json:"replicas"`
+		QuorumSafe     bool   `json:"quorum_safe"`
+		RecoveredExact bool   `json:"recovered_exact"`
+		KVCacheBytes   uint64 `json:"kv_cache_bytes"`
+	}
+	if err := client.Call("cluster.consensus", map[string]any{
+		"msg":             []int{17, 42, 108, 255},
+		"corrupt_indices": []int{1, 6},
+	}, &clRes); err != nil {
+		t.Fatalf("cluster.consensus: %v", err)
+	}
+	if clRes.Replicas != 8 || !clRes.QuorumSafe || !clRes.RecoveredExact || clRes.KVCacheBytes != 0 {
+		t.Fatalf("unexpected cluster.consensus result: %+v", clRes)
 	}
 
 	// Formal Monotone RSI Generation Certification live over stdio
@@ -191,7 +208,7 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("rsi.certify", map[string]any{"prev_passed": 32}, &rsiRes); err != nil {
 		t.Fatalf("rsi.certify: %v", err)
 	}
-	if !rsiRes.Promoted || rsiRes.CurrPassed != 34 || rsiRes.SGDSteps != 0 || rsiRes.KVCacheBytes != 0 || rsiRes.CertDigest == "" {
+	if !rsiRes.Promoted || rsiRes.CurrPassed != 36 || rsiRes.SGDSteps != 0 || rsiRes.KVCacheBytes != 0 || rsiRes.CertDigest == "" {
 		t.Fatalf("unexpected rsi.certify result: %+v", rsiRes)
 	}
 

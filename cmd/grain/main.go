@@ -22,9 +22,11 @@ Global transport flags (before subcommand):
 Commands:
   grain version [--local] | ping | health | verify
   grain daemon <start|stop|status>
+  grain repl                                     Persistent-session interactive Zero-KV REPL
   grain agent step --goal "..." [--root .]       End-to-end zero-SGD/zero-KV cognitive step
   grain multimodal step [--text "..."] [--freq]  Unified Audio+Vision+Lang+TAP-LLB+Sheaf fusion
-  grain rsi certify [--prev-passed 32]           Monotone Zero-SGD/Zero-KV RSI generation certifier
+  grain rsi certify [--prev-passed 34]           Monotone Zero-SGD/Zero-KV RSI generation certifier
+  grain cluster consensus [--corrupt 1,6]        8-node GF(257) RS(8,4) Byzantine quorum consensus
   grain verifier run --kind <kind> [--cwd .]     Allowlisted compiler/test/Lean verifier
   grain kernel <simd-bench|tap-bench>            ARM64 NEON INT4xINT8 & L1-resident TAP-LLB
   grain swe <localize|patch|loop>                Zero-KV SWE localizer, patcher & atomic rollback loop
@@ -120,6 +122,8 @@ func run(args []string) error {
 	var params any
 
 	switch cmd {
+	case "repl":
+		return handleRepl(client, *pretty)
 	case "ping", "health":
 		method = "grain.health"
 	case "verify":
@@ -168,6 +172,29 @@ func run(args []string) error {
 		}
 		method = "rsi.certify"
 		params = p
+	case "cluster":
+		if len(subArgs) == 0 || subArgs[0] != "consensus" {
+			return fmt.Errorf("usage: grain cluster consensus [--msg 17,42,108,255] [--corrupt 1,6]")
+		}
+		fs := flag.NewFlagSet("cluster consensus", flag.ContinueOnError)
+		msgStr := fs.String("msg", "17,42,108,255", "4 integers in [0..256]")
+		corruptStr := fs.String("corrupt", "1,6", "comma-separated faulty replica indices [0..7]")
+		if err := fs.Parse(subArgs[1:]); err != nil {
+			return err
+		}
+		msg, err := parseIntSlice(*msgStr)
+		if err != nil {
+			return err
+		}
+		var corrupt []int64
+		if strings.TrimSpace(*corruptStr) != "" {
+			corrupt, err = parseIntSlice(*corruptStr)
+			if err != nil {
+				return err
+			}
+		}
+		method = "cluster.consensus"
+		params = map[string]any{"msg": msg, "corrupt_indices": corrupt}
 	case "verifier":
 		if len(subArgs) == 0 || subArgs[0] != "run" {
 			return fmt.Errorf("usage: grain verifier run --kind cargo_test|cargo_clippy|go_test|go_vet|lean_build [--cwd .]")
