@@ -1,9 +1,9 @@
 {
-  "cli_version_serial": "grain-cli-0000",
-  "protocol_version": "grain-rpc/0000",
+  "cli_version_serial": "grain-cli-0001",
+  "protocol_version": "grain-rpc/0001",
   "clamp_tree_depth": [{"input":0,"clamped":1},{"input":1,"clamped":1},{"input":5,"clamped":5},{"input":10,"clamped":10},{"input":42,"clamped":10}],
   "clamp_cheb_degree": [{"input":0,"clamped":4},{"input":3,"clamped":4},{"input":4,"clamped":4},{"input":160,"clamped":160},{"input":256,"clamped":256},{"input":512,"clamped":256}],
   "burnside_kinds": [{"kind":"necklace","valid":true},{"kind":"cube","valid":true},{"kind":"graph","valid":true},{"kind":"invalid","valid":false}],
-  "command_groups": [{"cmd":"version","valid":true},{"cmd":"ping","valid":true},{"cmd":"health","valid":true},{"cmd":"verify","valid":true},{"cmd":"geo","valid":true},{"cmd":"alg","valid":true},{"cmd":"logic","valid":true},{"cmd":"mem","valid":true},{"cmd":"rpc","valid":true},{"cmd":"sgd_train","valid":false}],
+  "command_groups": [{"cmd":"version","valid":true},{"cmd":"ping","valid":true},{"cmd":"health","valid":true},{"cmd":"verify","valid":true},{"cmd":"daemon","valid":true},{"cmd":"fock","valid":true},{"cmd":"site","valid":true},{"cmd":"port","valid":true},{"cmd":"audio","valid":true},{"cmd":"physics","valid":true},{"cmd":"vision","valid":true},{"cmd":"lang","valid":true},{"cmd":"sym","valid":true},{"cmd":"prover","valid":true},{"cmd":"geo","valid":true},{"cmd":"alg","valid":true},{"cmd":"logic","valid":true},{"cmd":"mem","valid":true},{"cmd":"rpc","valid":true},{"cmd":"sgd_train","valid":false}],
   "transports": [{"mode":"stdio","valid":true},{"mode":"unix","valid":true},{"mode":"tcp","valid":true},{"mode":"http","valid":false}]
 }

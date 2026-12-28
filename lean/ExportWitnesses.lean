@@ -24,7 +24,11 @@ def main : IO Unit := do
   let depths := [0, 1, 5, 10, 42]
   let chebs := [0, 3, 4, 160, 256, 512]
   let kinds := ["necklace", "cube", "graph", "invalid"]
-  let cmds := ["version", "ping", "health", "verify", "geo", "alg", "logic", "mem", "rpc", "sgd_train"]
+  let cmds := [
+    "version", "ping", "health", "verify", "daemon",
+    "fock", "site", "port", "audio", "physics", "vision", "lang", "sym", "prover",
+    "geo", "alg", "logic", "mem", "rpc", "sgd_train"
+  ]
   let transports := ["stdio", "unix", "tcp", "http"]
   let out :=
     "{\n" ++

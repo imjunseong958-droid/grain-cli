@@ -176,7 +176,35 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("grain.verify_all", nil, &verify); err != nil {
 		t.Fatalf("grain.verify_all: %v", err)
 	}
-	if !verify.OK || verify.Passed != 16 || verify.Total != 16 {
+	if !verify.OK || verify.Passed != 24 || verify.Total != 24 {
 		t.Fatalf("grain.verify_all failed: %+v", verify)
+	}
+
+	// Stateful zero-KV Fock retrieval roundtrip over stdio
+	var wRes struct {
+		KVCacheBytes uint64 `json:"kv_cache_bytes"`
+	}
+	if err := client.Call("fock.write", map[string]any{
+		"key":   "cli_e2e",
+		"value": "zero kv cache retrievalized memory",
+		"tags":  []string{"e2e"},
+	}, &wRes); err != nil {
+		t.Fatalf("fock.write: %v", err)
+	}
+	if wRes.KVCacheBytes != 0 {
+		t.Fatalf("expected kv_cache_bytes=0, got %d", wRes.KVCacheBytes)
+	}
+	var qRes struct {
+		KVCacheBytes uint64 `json:"kv_cache_bytes"`
+		Hits         []struct {
+			Key             string `json:"key"`
+			ByzantineIntact bool   `json:"byzantine_intact"`
+		} `json:"hits"`
+	}
+	if err := client.Call("fock.query", map[string]any{"query": "zero kv cache", "top_k": 1}, &qRes); err != nil {
+		t.Fatalf("fock.query: %v", err)
+	}
+	if qRes.KVCacheBytes != 0 || len(qRes.Hits) == 0 || qRes.Hits[0].Key != "cli_e2e" || !qRes.Hits[0].ByzantineIntact {
+		t.Fatalf("unexpected fock.query response: %+v", qRes)
 	}
 }
