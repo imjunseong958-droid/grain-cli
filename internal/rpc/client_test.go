@@ -176,8 +176,22 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("grain.verify_all", nil, &verify); err != nil {
 		t.Fatalf("grain.verify_all: %v", err)
 	}
-	if !verify.OK || verify.Passed != 30 || verify.Total != 30 {
+	if !verify.OK || verify.Passed != 32 || verify.Total != 32 {
 		t.Fatalf("grain.verify_all failed: %+v", verify)
+	}
+
+	// Unified Zero-SGD/Zero-KV Multimodal Cognitive Fusion live over stdio
+	var mmRes struct {
+		OK            bool   `json:"ok"`
+		SheafCoherent bool   `json:"sheaf_coherent"`
+		SGDSteps      uint64 `json:"sgd_steps"`
+		KVCacheBytes  uint64 `json:"kv_cache_bytes"`
+	}
+	if err := client.Call("multimodal.step", map[string]any{"text": "cli e2e fusion", "audio_freq_hz": 137.4285}, &mmRes); err != nil {
+		t.Fatalf("multimodal.step: %v", err)
+	}
+	if !mmRes.OK || !mmRes.SheafCoherent || mmRes.SGDSteps != 0 || mmRes.KVCacheBytes != 0 {
+		t.Fatalf("unexpected multimodal.step result: %+v", mmRes)
 	}
 
 	// End-to-End Zero-SGD Agent Step Orchestrator live over stdio

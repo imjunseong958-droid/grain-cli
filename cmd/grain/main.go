@@ -220,9 +220,10 @@ Commands:
   grain version [--local] | ping | health | verify
   grain daemon <start|stop|status>
   grain agent step --goal "..." [--root .]       End-to-end zero-SGD/zero-KV cognitive step
+  grain multimodal step [--text "..."] [--freq]  Unified Audio+Vision+Lang+TAP-LLB+Sheaf fusion
   grain verifier run --kind <kind> [--cwd .]     Allowlisted compiler/test/Lean verifier
   grain kernel <simd-bench|tap-bench>            ARM64 NEON INT4xINT8 & L1-resident TAP-LLB
-  grain swe <localize|patch>                     Zero-KV SWE localizer & safe unique patcher
+  grain swe <localize|patch|loop>                Zero-KV SWE localizer, patcher & atomic rollback loop
   grain pcwc compile --op <op>                   Proof-Carrying Weight/Operator Compiler (0 SGD)
   grain fock <write|query|stats|reset>           Zero-KV retrievalized Fock-Dirac memory
   grain site <scan|query>                        Grothendieck Site workspace code oracle
@@ -335,6 +336,18 @@ func run(args []string) error {
 		}
 		method = "agent.step"
 		params = p
+	case "multimodal":
+		if len(subArgs) == 0 || subArgs[0] != "step" {
+			return fmt.Errorf("usage: grain multimodal step [--text '<text>'] [--freq 137.4285]")
+		}
+		fs := flag.NewFlagSet("multimodal step", flag.ContinueOnError)
+		text := fs.String("text", "zero-kv multimodal fusion", "multimodal text prompt")
+		freq := fs.Float64("freq", 137.4285, "probe audio frequency (Hz)")
+		if err := fs.Parse(subArgs[1:]); err != nil {
+			return err
+		}
+		method = "multimodal.step"
+		params = map[string]any{"text": *text, "audio_freq_hz": *freq}
 	case "verifier":
 		if len(subArgs) == 0 || subArgs[0] != "run" {
 			return fmt.Errorf("usage: grain verifier run --kind cargo_test|cargo_clippy|go_test|go_vet|lean_build [--cwd .]")
@@ -418,8 +431,33 @@ func run(args []string) error {
 				"replacement": *repl,
 				"dry_run":     *dryRun,
 			}
+		case "loop":
+			fs := flag.NewFlagSet("swe loop", flag.ContinueOnError)
+			root := fs.String("root", ".", "workspace directory")
+			relPath := fs.String("path", "", "safe relative file path")
+			target := fs.String("target", "", "unique target substring")
+			repl := fs.String("replacement", "", "replacement text")
+			verifier := fs.String("verifier", "cargo_test", "allowlisted verifier kind")
+			dryRun := fs.Bool("dry-run", true, "preview without writing")
+			maxSteps := fs.Int("max-steps", 1, "max loop steps [1..8]")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			if !rpc.IsAllowedVerifierKind(*verifier) {
+				return fmt.Errorf("disallowed verifier kind %q", *verifier)
+			}
+			method = "swe.loop"
+			params = map[string]any{
+				"root":        *root,
+				"rel_path":    *relPath,
+				"target":      *target,
+				"replacement": *repl,
+				"verifier":    *verifier,
+				"dry_run":     *dryRun,
+				"max_steps":   rpc.ClampLoopSteps(*maxSteps),
+			}
 		default:
-			return fmt.Errorf("unknown swe subcommand %q (want localize|patch)", subArgs[0])
+			return fmt.Errorf("unknown swe subcommand %q (want localize|patch|loop)", subArgs[0])
 		}
 	case "pcwc":
 		if len(subArgs) == 0 || subArgs[0] != "compile" {
