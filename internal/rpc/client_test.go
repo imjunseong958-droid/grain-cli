@@ -182,11 +182,11 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 
 	// Formal Monotone RSI Generation Certification live over stdio
 	var rsiRes struct {
-		Promoted       bool   `json:"promoted"`
-		CurrPassed     int    `json:"curr_passed"`
-		SGDSteps       uint64 `json:"sgd_steps"`
-		KVCacheBytes   uint64 `json:"kv_cache_bytes"`
-		CertDigest     string `json:"certificate_digest"`
+		Promoted     bool   `json:"promoted"`
+		CurrPassed   int    `json:"curr_passed"`
+		SGDSteps     uint64 `json:"sgd_steps"`
+		KVCacheBytes uint64 `json:"kv_cache_bytes"`
+		CertDigest   string `json:"certificate_digest"`
 	}
 	if err := client.Call("rsi.certify", map[string]any{"prev_passed": 32}, &rsiRes); err != nil {
 		t.Fatalf("rsi.certify: %v", err)
