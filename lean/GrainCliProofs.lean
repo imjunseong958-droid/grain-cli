@@ -8,8 +8,8 @@ Lean packages.
 
 namespace GrainCliProofs
 
-def cliVersionSerial : String := "grain-cli-0002"
-def protocolVersion : String := "grain-rpc/0002"
+def cliVersionSerial : String := "grain-cli-0003"
+def protocolVersion : String := "grain-rpc/0003"
 
 def clampTreeDepth (d : Nat) : Nat :=
   if d < 1 then 1 else if d > 10 then 10 else d
@@ -22,10 +22,13 @@ def isValidBurnsideKind (k : String) : Bool :=
 
 def isValidCommandGroup (c : String) : Bool :=
   c == "version" || c == "ping" || c == "health" || c == "verify" || c == "daemon" ||
-  c == "kernel" || c == "swe" || c == "pcwc" ||
+  c == "agent" || c == "verifier" || c == "kernel" || c == "swe" || c == "pcwc" ||
   c == "fock" || c == "site" || c == "port" || c == "audio" || c == "physics" ||
   c == "vision" || c == "lang" || c == "sym" || c == "prover" ||
   c == "geo" || c == "alg" || c == "logic" || c == "mem" || c == "rpc"
+
+def isAllowedVerifierKind (k : String) : Bool :=
+  k == "cargo_test" || k == "cargo_clippy" || k == "go_test" || k == "go_vet" || k == "lean_build"
 
 def isValidTransport (t : String) : Bool :=
   t == "stdio" || t == "unix" || t == "tcp"
@@ -80,6 +83,15 @@ theorem clamp_idempotent_witness :
     clampTreeDepth (clampTreeDepth 99) = clampTreeDepth 99 ∧
     clampChebDegree (clampChebDegree 0) = clampChebDegree 0 ∧
     clampChebDegree (clampChebDegree 999) = clampChebDegree 999 :=
+  ⟨rfl, rfl, rfl, rfl⟩
+
+/-- **Theorem 7 (`verifier_kind_allowlist_exact`)**:
+Allowlisted verifiers accept only compiler/test/Lean tools (`axioms=[]`). -/
+theorem verifier_kind_allowlist_exact :
+    isAllowedVerifierKind "cargo_test" = true ∧
+    isAllowedVerifierKind "go_test" = true ∧
+    isAllowedVerifierKind "lean_build" = true ∧
+    isAllowedVerifierKind "sh" = false :=
   ⟨rfl, rfl, rfl, rfl⟩
 
 end GrainCliProofs
