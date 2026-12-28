@@ -1,6 +1,6 @@
-# grain-cli (`grain-cli-0006`)
+# grain-cli (`grain-cli-0007`)
 
-**`grain-cli`** is the standalone zero-dependency Go CLI for [`grain-ai`](https://github.com/imjunseong958-droid/grain-ai) (`grain-0006`), communicating with `graind` over NDJSON JSON-RPC 2.0 (`grain-rpc/0006`) via stdio, Unix domain sockets, or TCP.
+**`grain-cli`** is the standalone zero-dependency Go CLI for [`grain-ai`](https://github.com/imjunseong958-droid/grain-ai) (`grain-0007`), communicating with `graind` over NDJSON JSON-RPC 2.0 (`grain-rpc/0007`) via stdio, Unix domain sockets, or TCP.
 
 ## Build, Run & Verify
 
@@ -22,7 +22,9 @@ go build -o ./bin/grain ./cmd/grain
 ./bin/grain verify
 ./bin/grain agent step --goal "localize FockRetrievalStore" --root ../grain-ai
 ./bin/grain multimodal step --text "zero-kv fusion" --freq 137.4285
-./bin/grain rsi certify --prev-passed 32
+./bin/grain rsi certify --prev-passed 34
+./bin/grain cluster consensus --msg 17,42,108,255 --corrupt 1,6
+./bin/grain repl
 ./bin/grain fock save --root /tmp --path fock_snap.json
 ./bin/grain verifier run --kind go_vet --cwd .
 ./bin/grain swe loop --root ../grain-ai/crates/grain-memory --path src/patch.rs --target "pub fn is_safe_rel_path" --replacement "pub fn is_safe_rel_path" --verifier cargo_test --dry-run
@@ -37,4 +39,4 @@ go build -o ./bin/grain ./cmd/grain
 (cd lean && lake build GrainCliProofs && lake env lean --run ExportWitnesses.lean | diff -u golden_witnesses.json -)
 ```
 
-Releases and wire protocols follow 4-digit zero-padded serials (`grain-cli-0006`, `grain-rpc/0006`), matching `grain-ai`.
+Releases and wire protocols follow 4-digit zero-padded serials (`grain-cli-0007`, `grain-rpc/0007`), matching `grain-ai`.
