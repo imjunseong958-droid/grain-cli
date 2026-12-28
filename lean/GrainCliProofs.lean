@@ -8,8 +8,8 @@ Lean packages.
 
 namespace GrainCliProofs
 
-def cliVersionSerial : String := "grain-cli-0006"
-def protocolVersion : String := "grain-rpc/0006"
+def cliVersionSerial : String := "grain-cli-0007"
+def protocolVersion : String := "grain-rpc/0007"
 
 def clampTreeDepth (d : Nat) : Nat :=
   if d < 1 then 1 else if d > 10 then 10 else d
@@ -21,8 +21,8 @@ def isValidBurnsideKind (k : String) : Bool :=
   k == "necklace" || k == "cube" || k == "graph"
 
 def isValidCommandGroup (c : String) : Bool :=
-  c == "version" || c == "ping" || c == "health" || c == "verify" || c == "daemon" ||
-  c == "agent" || c == "multimodal" || c == "rsi" || c == "verifier" || c == "kernel" || c == "swe" || c == "pcwc" ||
+  c == "version" || c == "ping" || c == "health" || c == "verify" || c == "daemon" || c == "repl" ||
+  c == "agent" || c == "multimodal" || c == "rsi" || c == "cluster" || c == "verifier" || c == "kernel" || c == "swe" || c == "pcwc" ||
   c == "fock" || c == "site" || c == "port" || c == "audio" || c == "physics" ||
   c == "vision" || c == "lang" || c == "sym" || c == "prover" ||
   c == "geo" || c == "alg" || c == "logic" || c == "mem" || c == "rpc"
@@ -116,5 +116,13 @@ theorem rsi_command_group_and_gate_exact :
     canPromoteRsi 34 32 0 0 = false ∧
     canPromoteRsi 32 34 1 0 = false :=
   ⟨rfl, rfl, rfl, rfl⟩
+
+/-- **Theorem 10 (`repl_and_cluster_command_groups_exact`)**:
+`repl` and `cluster` command groups are allowlisted (`axioms=[]`). -/
+theorem repl_and_cluster_command_groups_exact :
+    isValidCommandGroup "repl" = true ∧
+    isValidCommandGroup "cluster" = true ∧
+    isValidCommandGroup "sgd_loop" = false :=
+  ⟨rfl, rfl, rfl⟩
 
 end GrainCliProofs
