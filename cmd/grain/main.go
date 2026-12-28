@@ -219,8 +219,10 @@ Global transport flags (before subcommand):
 Commands:
   grain version [--local] | ping | health | verify
   grain daemon <start|stop|status>
+  grain agent step --goal "..." [--root .]       End-to-end zero-SGD/zero-KV cognitive step
+  grain verifier run --kind <kind> [--cwd .]     Allowlisted compiler/test/Lean verifier
   grain kernel <simd-bench|tap-bench>            ARM64 NEON INT4xINT8 & L1-resident TAP-LLB
-  grain swe localize --root . --q "..."          Bounded zero-KV SWE codebase localizer
+  grain swe <localize|patch>                     Zero-KV SWE localizer & safe unique patcher
   grain pcwc compile --op <op>                   Proof-Carrying Weight/Operator Compiler (0 SGD)
   grain fock <write|query|stats|reset>           Zero-KV retrievalized Fock-Dirac memory
   grain site <scan|query>                        Grothendieck Site workspace code oracle
@@ -317,6 +319,37 @@ func run(args []string) error {
 		method = "grain.health"
 	case "verify":
 		method = "grain.verify_all"
+	case "agent":
+		if len(subArgs) == 0 || subArgs[0] != "step" {
+			return fmt.Errorf("usage: grain agent step --goal '<goal>' [--root <dir>]")
+		}
+		fs := flag.NewFlagSet("agent step", flag.ContinueOnError)
+		goal := fs.String("goal", "", "cognitive goal")
+		root := fs.String("root", "", "optional workspace root")
+		if err := fs.Parse(subArgs[1:]); err != nil {
+			return err
+		}
+		p := map[string]any{"goal": *goal}
+		if *root != "" {
+			p["root"] = *root
+		}
+		method = "agent.step"
+		params = p
+	case "verifier":
+		if len(subArgs) == 0 || subArgs[0] != "run" {
+			return fmt.Errorf("usage: grain verifier run --kind cargo_test|cargo_clippy|go_test|go_vet|lean_build [--cwd .]")
+		}
+		fs := flag.NewFlagSet("verifier run", flag.ContinueOnError)
+		kind := fs.String("kind", "go_vet", "allowlisted verifier kind")
+		cwd := fs.String("cwd", ".", "working directory")
+		if err := fs.Parse(subArgs[1:]); err != nil {
+			return err
+		}
+		if !rpc.IsAllowedVerifierKind(*kind) {
+			return fmt.Errorf("disallowed verifier kind %q", *kind)
+		}
+		method = "verifier.run"
+		params = map[string]any{"kind": *kind, "cwd": *cwd}
 	case "kernel":
 		if len(subArgs) == 0 {
 			return fmt.Errorf("usage: grain kernel <simd-bench|tap-bench>")
@@ -347,23 +380,46 @@ func run(args []string) error {
 			return fmt.Errorf("unknown kernel subcommand %q", subArgs[0])
 		}
 	case "swe":
-		if len(subArgs) == 0 || subArgs[0] != "localize" {
-			return fmt.Errorf("usage: grain swe localize --root . --q '<query>' [--rounds 3]")
+		if len(subArgs) == 0 {
+			return fmt.Errorf("usage: grain swe <localize|patch>")
 		}
-		fs := flag.NewFlagSet("swe localize", flag.ContinueOnError)
-		root := fs.String("root", ".", "workspace directory")
-		q := fs.String("q", "", "bug/symbol localization query")
-		rounds := fs.Int("rounds", 3, "bounded rounds [1..5]")
-		topK := fs.Int("top", 5, "top-k locations")
-		if err := fs.Parse(subArgs[1:]); err != nil {
-			return err
-		}
-		method = "swe.localize"
-		params = map[string]any{
-			"root":       *root,
-			"query":      *q,
-			"max_rounds": rpc.ClampSweRounds(*rounds),
-			"top_k":      *topK,
+		switch subArgs[0] {
+		case "localize":
+			fs := flag.NewFlagSet("swe localize", flag.ContinueOnError)
+			root := fs.String("root", ".", "workspace directory")
+			q := fs.String("q", "", "bug/symbol localization query")
+			rounds := fs.Int("rounds", 3, "bounded rounds [1..5]")
+			topK := fs.Int("top", 5, "top-k locations")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			method = "swe.localize"
+			params = map[string]any{
+				"root":       *root,
+				"query":      *q,
+				"max_rounds": rpc.ClampSweRounds(*rounds),
+				"top_k":      *topK,
+			}
+		case "patch":
+			fs := flag.NewFlagSet("swe patch", flag.ContinueOnError)
+			root := fs.String("root", ".", "workspace directory")
+			relPath := fs.String("path", "", "safe relative file path")
+			target := fs.String("target", "", "unique target substring")
+			repl := fs.String("replacement", "", "replacement text")
+			dryRun := fs.Bool("dry-run", true, "preview without writing")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			method = "swe.apply_patch"
+			params = map[string]any{
+				"root":        *root,
+				"rel_path":    *relPath,
+				"target":      *target,
+				"replacement": *repl,
+				"dry_run":     *dryRun,
+			}
+		default:
+			return fmt.Errorf("unknown swe subcommand %q (want localize|patch)", subArgs[0])
 		}
 	case "pcwc":
 		if len(subArgs) == 0 || subArgs[0] != "compile" {

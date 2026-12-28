@@ -176,8 +176,22 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("grain.verify_all", nil, &verify); err != nil {
 		t.Fatalf("grain.verify_all: %v", err)
 	}
-	if !verify.OK || verify.Passed != 28 || verify.Total != 28 {
+	if !verify.OK || verify.Passed != 30 || verify.Total != 30 {
 		t.Fatalf("grain.verify_all failed: %+v", verify)
+	}
+
+	// End-to-End Zero-SGD Agent Step Orchestrator live over stdio
+	var stepRes struct {
+		OK           bool   `json:"ok"`
+		SGDSteps     uint64 `json:"sgd_steps"`
+		KVCacheBytes uint64 `json:"kv_cache_bytes"`
+		CTLCertified bool   `json:"ctl_safe_goal_certified"`
+	}
+	if err := client.Call("agent.step", map[string]any{"goal": "verify zero kv cache orchestration"}, &stepRes); err != nil {
+		t.Fatalf("agent.step: %v", err)
+	}
+	if !stepRes.OK || stepRes.SGDSteps != 0 || stepRes.KVCacheBytes != 0 || !stepRes.CTLCertified {
+		t.Fatalf("unexpected agent.step result: %+v", stepRes)
 	}
 
 	// Hardware SIMD INT4xINT8 bit-exact check

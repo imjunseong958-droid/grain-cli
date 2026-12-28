@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	CLIVersionSerial = "grain-cli-0002"
-	EngineTarget     = "grain-0002"
-	ProtocolVersion  = "grain-rpc/0002"
+	CLIVersionSerial = "grain-cli-0003"
+	EngineTarget     = "grain-0003"
+	ProtocolVersion  = "grain-rpc/0003"
 )
 
 // ClampTreeDepth clamps Poincaré tree depth into [1, 10] (matching Lean 4 GrainCliProofs & grain-ai).
@@ -84,11 +84,21 @@ func ClampTapSteps(k int) int {
 	return k
 }
 
+// IsAllowedVerifierKind validates verifier allowlist (matching Lean 4 GrainCliProofs & grain-ai).
+func IsAllowedVerifierKind(kind string) bool {
+	switch kind {
+	case "cargo_test", "cargo_clippy", "go_test", "go_vet", "lean_build":
+		return true
+	default:
+		return false
+	}
+}
+
 // IsValidCommandGroup validates top-level CLI domain commands (matching Lean 4 GrainCliProofs).
 func IsValidCommandGroup(cmd string) bool {
 	switch cmd {
 	case "version", "ping", "health", "verify", "daemon",
-		"kernel", "swe", "pcwc",
+		"agent", "verifier", "kernel", "swe", "pcwc",
 		"fock", "site", "port", "audio", "physics", "vision", "lang", "sym", "prover",
 		"geo", "alg", "logic", "mem", "rpc":
 		return true
