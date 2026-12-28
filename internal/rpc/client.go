@@ -15,11 +15,11 @@ import (
 
 const (
 	CLIVersionSerial = "grain-cli-0007"
-	EngineTarget     = "grain-0007"
+	EngineTarget     = "grain-cog-0007"
 	ProtocolVersion  = "grain-rpc/0007"
 )
 
-// ClampTreeDepth clamps Poincaré tree depth into [1, 10] (matching Lean 4 GrainCliProofs & grain-ai).
+// ClampTreeDepth clamps Poincaré tree depth into [1, 10] (matching Lean 4 GrainCliProofs & grain-cog).
 func ClampTreeDepth(d int) int {
 	if d < 1 {
 		return 1
@@ -30,7 +30,7 @@ func ClampTreeDepth(d int) int {
 	return d
 }
 
-// ClampChebDegree clamps Chebyshev spectral degree into [4, 256] (matching Lean 4 GrainCliProofs & grain-ai).
+// ClampChebDegree clamps Chebyshev spectral degree into [4, 256] (matching Lean 4 GrainCliProofs & grain-cog).
 func ClampChebDegree(deg int) int {
 	if deg < 4 {
 		return 4
@@ -41,7 +41,7 @@ func ClampChebDegree(deg int) int {
 	return deg
 }
 
-// IsValidBurnsideKind validates Burnside symmetry targets (matching Lean 4 GrainCliProofs & grain-ai).
+// IsValidBurnsideKind validates Burnside symmetry targets (matching Lean 4 GrainCliProofs & grain-cog).
 func IsValidBurnsideKind(kind string) bool {
 	switch kind {
 	case "necklace", "cube", "graph":
@@ -51,7 +51,7 @@ func IsValidBurnsideKind(kind string) bool {
 	}
 }
 
-// ClampSweRounds clamps SWE localization rounds into [1, 5] (matching Lean 4 & grain-ai).
+// ClampSweRounds clamps SWE localization rounds into [1, 5] (matching Lean 4 & grain-cog).
 func ClampSweRounds(r int) int {
 	if r < 1 {
 		return 1
@@ -62,7 +62,7 @@ func ClampSweRounds(r int) int {
 	return r
 }
 
-// ClampTapChannels clamps TAP-LLB channels into [8, 2048] (matching Lean 4 & grain-ai).
+// ClampTapChannels clamps TAP-LLB channels into [8, 2048] (matching Lean 4 & grain-cog).
 func ClampTapChannels(c int) int {
 	if c < 8 {
 		return 8
@@ -73,7 +73,7 @@ func ClampTapChannels(c int) int {
 	return c
 }
 
-// ClampTapSteps clamps TAP-LLB steps into [1, 128] (matching Lean 4 & grain-ai).
+// ClampTapSteps clamps TAP-LLB steps into [1, 128] (matching Lean 4 & grain-cog).
 func ClampTapSteps(k int) int {
 	if k < 1 {
 		return 1
@@ -84,7 +84,7 @@ func ClampTapSteps(k int) int {
 	return k
 }
 
-// IsAllowedVerifierKind validates verifier allowlist (matching Lean 4 GrainCliProofs & grain-ai).
+// IsAllowedVerifierKind validates verifier allowlist (matching Lean 4 GrainCliProofs & grain-cog).
 func IsAllowedVerifierKind(kind string) bool {
 	switch kind {
 	case "cargo_test", "cargo_clippy", "go_test", "go_vet", "lean_build":
@@ -94,7 +94,7 @@ func IsAllowedVerifierKind(kind string) bool {
 	}
 }
 
-// ClampLoopSteps clamps autonomous SWE loop steps into [1, 8] (matching Lean 4 & grain-ai).
+// ClampLoopSteps clamps autonomous SWE loop steps into [1, 8] (matching Lean 4 & grain-cog).
 func ClampLoopSteps(s int) int {
 	if s < 1 {
 		return 1
@@ -105,7 +105,7 @@ func ClampLoopSteps(s int) int {
 	return s
 }
 
-// CanPromoteRSI checks the monotone zero-SGD/zero-KV RSI promotion gate (matching Lean 4 & grain-ai).
+// CanPromoteRSI checks the monotone zero-SGD/zero-KV RSI promotion gate (matching Lean 4 & grain-cog).
 func CanPromoteRSI(prevPassed, currPassed int, sgdSteps, kvBytes uint64) bool {
 	return prevPassed <= currPassed && sgdSteps == 0 && kvBytes == 0
 }

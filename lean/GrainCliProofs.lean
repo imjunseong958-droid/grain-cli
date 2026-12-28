@@ -2,7 +2,7 @@
 # GrainCliProofs — Pure Zero-Import, Zero-Axiom (`axioms=[]`) Protocol Specification for `grain-cli` (`grain-cli-0000`)
 
 Verifies every wire-protocol invariant, clamp idempotence, command allowlist, and transport guard
-shared between `grain-cli` (Go) and `grain-ai` (Rust) with **ZERO** axioms and **ZERO** external
+shared between `grain-cli` (Go) and `grain-cog` (Rust) with **ZERO** axioms and **ZERO** external
 Lean packages.
 -/
 

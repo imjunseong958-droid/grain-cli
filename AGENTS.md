@@ -42,5 +42,5 @@
 
 ## Versioning
 
-- Version CLI releases and wire protocols with 4-digit zero-padded serials starting at `0000` (`grain-cli-0000`, `grain-cli-0001`, ..., `grain-rpc/0000`), matching `grain-ai`.
+- Version CLI releases and wire protocols with 4-digit zero-padded serials starting at `0000` (`grain-cli-0000`, `grain-cli-0001`, ..., `grain-rpc/0000`), matching `grain-cog`.
 - Keep the Go CLI strictly zero-external-dependency (standard library only) and all Lean 4 proofs `0 sorryAx` with zero external Lean packages.
