@@ -211,6 +211,8 @@ func run(args []string) error {
 			}
 			method = "rsi.multi_gen_cycle"
 			params = map[string]any{"root": *root, "path": *path}
+		case "autopoietic":
+			method = "rsi.autopoietic_cycle"
 		default:
 			return fmt.Errorf("unknown rsi subcommand %q", subArgs[0])
 		}
@@ -300,20 +302,63 @@ func run(args []string) error {
 		method = "memory.sleep_consolidate"
 		params = map[string]any{"episode_masks": masks, "num_attrs": *attrs, "query_mask": *query}
 	case "causal":
-		if len(subArgs) == 0 || subArgs[0] != "plan" {
-			return fmt.Errorf("usage: grain causal plan")
+		if len(subArgs) == 0 {
+			return fmt.Errorf("usage: grain causal <plan|pomdp>")
 		}
-		method = "causal.world_plan"
+		switch subArgs[0] {
+		case "plan":
+			method = "causal.world_plan"
+		case "pomdp":
+			method = "causal.pomdp_plan"
+		default:
+			return fmt.Errorf("unknown causal subcommand %q", subArgs[0])
+		}
 	case "percept":
-		if len(subArgs) == 0 || subArgs[0] != "bench" {
-			return fmt.Errorf("usage: grain percept bench")
+		if len(subArgs) == 0 {
+			return fmt.Errorf("usage: grain percept <bench|scattering>")
 		}
-		method = "percept.benchmark"
+		switch subArgs[0] {
+		case "bench":
+			method = "percept.benchmark"
+		case "scattering":
+			method = "percept.scattering_bench"
+		default:
+			return fmt.Errorf("unknown percept subcommand %q", subArgs[0])
+		}
 	case "compiler":
-		if len(subArgs) == 0 || subArgs[0] != "optimize-swap" {
-			return fmt.Errorf("usage: grain compiler optimize-swap")
+		if len(subArgs) == 0 {
+			return fmt.Errorf("usage: grain compiler <optimize-swap|simd-hotswap>")
 		}
-		method = "compiler.optimize_swap"
+		switch subArgs[0] {
+		case "optimize-swap":
+			method = "compiler.optimize_swap"
+		case "simd-hotswap":
+			fs := flag.NewFlagSet("compiler simd-hotswap", flag.ContinueOnError)
+			elems := fs.Int("elements", 65536, "vector batch size")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			method = "compiler.simd_hotswap"
+			params = map[string]any{"elements": *elems}
+		default:
+			return fmt.Errorf("unknown compiler subcommand %q", subArgs[0])
+		}
+	case "swarm":
+		if len(subArgs) == 0 {
+			return fmt.Errorf("usage: grain swarm <status>")
+		}
+		switch subArgs[0] {
+		case "status":
+			fs := flag.NewFlagSet("swarm status", flag.ContinueOnError)
+			quorum := fs.Int("quorum", 6, "Byzantine Sheaf H^0 quorum")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			method = "swarm.status"
+			params = map[string]any{"quorum": *quorum}
+		default:
+			return fmt.Errorf("unknown swarm subcommand %q", subArgs[0])
+		}
 	case "verifier":
 		if len(subArgs) == 0 || subArgs[0] != "run" {
 			return fmt.Errorf("usage: grain verifier run --kind cargo_test|cargo_clippy|go_test|go_vet|lean_build [--cwd .]")
@@ -360,9 +405,11 @@ func run(args []string) error {
 		}
 	case "swe":
 		if len(subArgs) == 0 {
-			return fmt.Errorf("usage: grain swe <localize|patch>")
+			return fmt.Errorf("usage: grain swe <localize|patch|multicrate>")
 		}
 		switch subArgs[0] {
+		case "multicrate":
+			method = "swe.multicrate_repair"
 		case "localize":
 			fs := flag.NewFlagSet("swe localize", flag.ContinueOnError)
 			root := fs.String("root", ".", "workspace directory")
