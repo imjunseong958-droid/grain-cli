@@ -178,7 +178,7 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("grain.verify_all", nil, &verify); err != nil {
 		t.Fatalf("grain.verify_all: %v", err)
 	}
-	if !verify.OK || verify.Passed != 45 || verify.Total != 45 {
+	if !verify.OK || verify.Passed != 51 || verify.Total != 51 {
 		t.Fatalf("grain.verify_all failed: %+v", verify)
 	}
 
@@ -210,7 +210,7 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("rsi.certify", map[string]any{"prev_passed": 32}, &rsiRes); err != nil {
 		t.Fatalf("rsi.certify: %v", err)
 	}
-	if !rsiRes.Promoted || rsiRes.CurrPassed != 45 || rsiRes.SGDSteps != 0 || rsiRes.KVCacheBytes != 0 || rsiRes.CertDigest == "" {
+	if !rsiRes.Promoted || rsiRes.CurrPassed != 51 || rsiRes.SGDSteps != 0 || rsiRes.KVCacheBytes != 0 || rsiRes.CertDigest == "" {
 		t.Fatalf("unexpected rsi.certify result: %+v", rsiRes)
 	}
 
@@ -258,6 +258,50 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	}
 	if !cmpRes.OK || !cmpRes.HotSwapped || !cmpRes.BitExactVerified {
 		t.Fatalf("unexpected compiler.optimize_swap: %+v", cmpRes)
+	}
+
+	// Wave 5 live E2E checks over stdio: SIMD PCWC hot-swap, Scattering, FCI-POMDP, Autopoietic RSI
+	var simdSwap struct {
+		OK         bool `json:"ok"`
+		BitExact   bool `json:"bit_exact"`
+		HotSwapped bool `json:"hot_swapped"`
+	}
+	if err := client.Call("compiler.simd_hotswap", map[string]any{"elements": 8192}, &simdSwap); err != nil {
+		t.Fatalf("compiler.simd_hotswap: %v", err)
+	}
+	if !simdSwap.OK || !simdSwap.BitExact || !simdSwap.HotSwapped {
+		t.Fatalf("unexpected compiler.simd_hotswap: %+v", simdSwap)
+	}
+
+	var scatRes struct {
+		OK bool `json:"ok"`
+	}
+	if err := client.Call("percept.scattering_bench", nil, &scatRes); err != nil {
+		t.Fatalf("percept.scattering_bench: %v", err)
+	}
+	if !scatRes.OK {
+		t.Fatalf("unexpected percept.scattering_bench: %+v", scatRes)
+	}
+
+	var pomdpRes struct {
+		OK bool `json:"ok"`
+	}
+	if err := client.Call("causal.pomdp_plan", nil, &pomdpRes); err != nil {
+		t.Fatalf("causal.pomdp_plan: %v", err)
+	}
+	if !pomdpRes.OK {
+		t.Fatalf("unexpected causal.pomdp_plan: %+v", pomdpRes)
+	}
+
+	var autoRes struct {
+		OK                      bool `json:"ok"`
+		SafetyViolationsBlocked int  `json:"safety_violations_blocked"`
+	}
+	if err := client.Call("rsi.autopoietic_cycle", nil, &autoRes); err != nil {
+		t.Fatalf("rsi.autopoietic_cycle: %v", err)
+	}
+	if !autoRes.OK || autoRes.SafetyViolationsBlocked != 5 {
+		t.Fatalf("unexpected rsi.autopoietic_cycle: %+v", autoRes)
 	}
 
 	// Unified Zero-SGD/Zero-KV Multimodal Cognitive Fusion live over stdio

@@ -8,8 +8,8 @@ Lean packages.
 
 namespace GrainCliProofs
 
-def cliVersionSerial : String := "grain-cli-0008"
-def protocolVersion : String := "grain-rpc/0008"
+def cliVersionSerial : String := "grain-cli-0009"
+def protocolVersion : String := "grain-rpc/0009"
 
 def clampTreeDepth (d : Nat) : Nat :=
   if d < 1 then 1 else if d > 10 then 10 else d
@@ -23,7 +23,7 @@ def isValidBurnsideKind (k : String) : Bool :=
 def isValidCommandGroup (c : String) : Bool :=
   c == "version" || c == "ping" || c == "health" || c == "verify" || c == "daemon" || c == "repl" ||
   c == "agent" || c == "multimodal" || c == "rsi" || c == "cluster" || c == "verifier" || c == "kernel" || c == "swe" || c == "pcwc" ||
-  c == "router" || c == "grounding" || c == "memory" || c == "causal" || c == "percept" || c == "compiler" ||
+  c == "router" || c == "grounding" || c == "memory" || c == "causal" || c == "percept" || c == "compiler" || c == "swarm" ||
   c == "fock" || c == "site" || c == "port" || c == "audio" || c == "physics" ||
   c == "vision" || c == "lang" || c == "sym" || c == "prover" ||
   c == "geo" || c == "alg" || c == "logic" || c == "mem" || c == "rpc"
@@ -138,5 +138,13 @@ theorem wave4_command_groups_allowlist_exact :
     isValidCommandGroup "compiler" = true ∧
     isValidCommandGroup "sgd_fit" = false :=
   ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- **Theorem 12 (`wave5_swarm_command_group_allowlist_exact`)**:
+Wave 5 `swarm` P2P Byzantine command group is allowlisted while SGD training remains rejected (`axioms=[]`). -/
+theorem wave5_swarm_command_group_allowlist_exact :
+    isValidCommandGroup "swarm" = true ∧
+    canPromoteRsi 45 51 0 0 = true ∧
+    isValidCommandGroup "sgd_train" = false :=
+  ⟨rfl, rfl, rfl⟩
 
 end GrainCliProofs
