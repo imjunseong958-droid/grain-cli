@@ -178,7 +178,7 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("grain.verify_all", nil, &verify); err != nil {
 		t.Fatalf("grain.verify_all: %v", err)
 	}
-	if !verify.OK || verify.Passed != 36 || verify.Total != 36 {
+	if !verify.OK || verify.Passed != 45 || verify.Total != 45 {
 		t.Fatalf("grain.verify_all failed: %+v", verify)
 	}
 
@@ -210,8 +210,54 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("rsi.certify", map[string]any{"prev_passed": 32}, &rsiRes); err != nil {
 		t.Fatalf("rsi.certify: %v", err)
 	}
-	if !rsiRes.Promoted || rsiRes.CurrPassed != 36 || rsiRes.SGDSteps != 0 || rsiRes.KVCacheBytes != 0 || rsiRes.CertDigest == "" {
+	if !rsiRes.Promoted || rsiRes.CurrPassed != 45 || rsiRes.SGDSteps != 0 || rsiRes.KVCacheBytes != 0 || rsiRes.CertDigest == "" {
 		t.Fatalf("unexpected rsi.certify result: %+v", rsiRes)
+	}
+
+	// Wave 3 & 4 live E2E checks over stdio: Wake-Sleep, Perceptual Benchmark, Byzantine Sheaf-Merge, PCWC Compiler
+	var wsRes struct {
+		OK                     bool `json:"ok"`
+		StrictSelfAcceleration bool `json:"strict_self_acceleration"`
+	}
+	if err := client.Call("rsi.wake_sleep", nil, &wsRes); err != nil {
+		t.Fatalf("rsi.wake_sleep: %v", err)
+	}
+	if !wsRes.OK || !wsRes.StrictSelfAcceleration {
+		t.Fatalf("unexpected rsi.wake_sleep: %+v", wsRes)
+	}
+
+	var pRes struct {
+		OK          bool    `json:"ok"`
+		GrainPPMAcc float64 `json:"grain_ppm_acc"`
+	}
+	if err := client.Call("percept.benchmark", nil, &pRes); err != nil {
+		t.Fatalf("percept.benchmark: %v", err)
+	}
+	if !pRes.OK || pRes.GrainPPMAcc < 0.95 {
+		t.Fatalf("unexpected percept.benchmark: %+v", pRes)
+	}
+
+	var smRes struct {
+		OK         bool `json:"ok"`
+		ZeroPoison bool `json:"zero_poison"`
+	}
+	if err := client.Call("cluster.sheaf_merge", map[string]any{"byzantine_nodes": []int{2, 6}}, &smRes); err != nil {
+		t.Fatalf("cluster.sheaf_merge: %v", err)
+	}
+	if !smRes.OK || !smRes.ZeroPoison {
+		t.Fatalf("unexpected cluster.sheaf_merge: %+v", smRes)
+	}
+
+	var cmpRes struct {
+		OK               bool `json:"ok"`
+		HotSwapped       bool `json:"hot_swapped"`
+		BitExactVerified bool `json:"bit_exact_verified"`
+	}
+	if err := client.Call("compiler.optimize_swap", nil, &cmpRes); err != nil {
+		t.Fatalf("compiler.optimize_swap: %v", err)
+	}
+	if !cmpRes.OK || !cmpRes.HotSwapped || !cmpRes.BitExactVerified {
+		t.Fatalf("unexpected compiler.optimize_swap: %+v", cmpRes)
 	}
 
 	// Unified Zero-SGD/Zero-KV Multimodal Cognitive Fusion live over stdio

@@ -8,8 +8,8 @@ Lean packages.
 
 namespace GrainCliProofs
 
-def cliVersionSerial : String := "grain-cli-0007"
-def protocolVersion : String := "grain-rpc/0007"
+def cliVersionSerial : String := "grain-cli-0008"
+def protocolVersion : String := "grain-rpc/0008"
 
 def clampTreeDepth (d : Nat) : Nat :=
   if d < 1 then 1 else if d > 10 then 10 else d
@@ -23,6 +23,7 @@ def isValidBurnsideKind (k : String) : Bool :=
 def isValidCommandGroup (c : String) : Bool :=
   c == "version" || c == "ping" || c == "health" || c == "verify" || c == "daemon" || c == "repl" ||
   c == "agent" || c == "multimodal" || c == "rsi" || c == "cluster" || c == "verifier" || c == "kernel" || c == "swe" || c == "pcwc" ||
+  c == "router" || c == "grounding" || c == "memory" || c == "causal" || c == "percept" || c == "compiler" ||
   c == "fock" || c == "site" || c == "port" || c == "audio" || c == "physics" ||
   c == "vision" || c == "lang" || c == "sym" || c == "prover" ||
   c == "geo" || c == "alg" || c == "logic" || c == "mem" || c == "rpc"
@@ -124,5 +125,18 @@ theorem repl_and_cluster_command_groups_exact :
     isValidCommandGroup "cluster" = true ∧
     isValidCommandGroup "sgd_loop" = false :=
   ⟨rfl, rfl, rfl⟩
+
+/-- **Theorem 11 (`wave4_command_groups_allowlist_exact`)**:
+Wave 1–4 command groups (`router`, `grounding`, `memory`, `causal`, `percept`, `compiler`)
+are allowlisted while SGD/backprop training commands remain rejected (`axioms=[]`). -/
+theorem wave4_command_groups_allowlist_exact :
+    isValidCommandGroup "router" = true ∧
+    isValidCommandGroup "grounding" = true ∧
+    isValidCommandGroup "memory" = true ∧
+    isValidCommandGroup "causal" = true ∧
+    isValidCommandGroup "percept" = true ∧
+    isValidCommandGroup "compiler" = true ∧
+    isValidCommandGroup "sgd_fit" = false :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 end GrainCliProofs
