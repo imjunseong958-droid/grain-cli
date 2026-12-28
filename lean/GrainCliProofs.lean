@@ -8,8 +8,8 @@ Lean packages.
 
 namespace GrainCliProofs
 
-def cliVersionSerial : String := "grain-cli-0003"
-def protocolVersion : String := "grain-rpc/0003"
+def cliVersionSerial : String := "grain-cli-0004"
+def protocolVersion : String := "grain-rpc/0004"
 
 def clampTreeDepth (d : Nat) : Nat :=
   if d < 1 then 1 else if d > 10 then 10 else d
@@ -22,10 +22,13 @@ def isValidBurnsideKind (k : String) : Bool :=
 
 def isValidCommandGroup (c : String) : Bool :=
   c == "version" || c == "ping" || c == "health" || c == "verify" || c == "daemon" ||
-  c == "agent" || c == "verifier" || c == "kernel" || c == "swe" || c == "pcwc" ||
+  c == "agent" || c == "multimodal" || c == "verifier" || c == "kernel" || c == "swe" || c == "pcwc" ||
   c == "fock" || c == "site" || c == "port" || c == "audio" || c == "physics" ||
   c == "vision" || c == "lang" || c == "sym" || c == "prover" ||
   c == "geo" || c == "alg" || c == "logic" || c == "mem" || c == "rpc"
+
+def clampLoopSteps (s : Nat) : Nat :=
+  if s < 1 then 1 else if s > 8 then 8 else s
 
 def isAllowedVerifierKind (k : String) : Bool :=
   k == "cargo_test" || k == "cargo_clippy" || k == "go_test" || k == "go_vet" || k == "lean_build"
@@ -92,6 +95,14 @@ theorem verifier_kind_allowlist_exact :
     isAllowedVerifierKind "go_test" = true ∧
     isAllowedVerifierKind "lean_build" = true ∧
     isAllowedVerifierKind "sh" = false :=
+  ⟨rfl, rfl, rfl, rfl⟩
+
+/-- **Theorem 8 (`loop_step_clamp_and_multimodal_group_exact`)**:
+Autonomous SWE loop step clamp `[1, 8]` and `multimodal` command group allowlist (`axioms=[]`). -/
+theorem loop_step_clamp_and_multimodal_group_exact :
+    clampLoopSteps 0 = 1 ∧ clampLoopSteps 99 = 8 ∧
+    isValidCommandGroup "multimodal" = true ∧
+    isValidCommandGroup "backprop" = false :=
   ⟨rfl, rfl, rfl, rfl⟩
 
 end GrainCliProofs
