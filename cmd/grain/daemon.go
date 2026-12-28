@@ -40,6 +40,8 @@ func findGraindBinary(explicit string) (string, error) {
 		return p, nil
 	}
 	candidates := []string{
+		"../grain-cog/target/release/graind",
+		"../grain-cog/target/debug/graind",
 		"../grain-ai/target/release/graind",
 		"../grain-ai/target/debug/graind",
 		"./graind",
@@ -48,6 +50,8 @@ func findGraindBinary(explicit string) (string, error) {
 		dir := filepath.Dir(exe)
 		candidates = append(candidates,
 			filepath.Join(dir, "graind"),
+			filepath.Join(dir, "..", "..", "grain-cog", "target", "release", "graind"),
+			filepath.Join(dir, "..", "..", "grain-cog", "target", "debug", "graind"),
 			filepath.Join(dir, "..", "..", "grain-ai", "target", "release", "graind"),
 			filepath.Join(dir, "..", "..", "grain-ai", "target", "debug", "graind"),
 		)
@@ -57,7 +61,7 @@ func findGraindBinary(explicit string) (string, error) {
 			return c, nil
 		}
 	}
-	return "", fmt.Errorf("graind binary not found (pass --graind PATH, set GRAIND_BIN, or build ../grain-ai)")
+	return "", fmt.Errorf("graind binary not found (pass --graind PATH, set GRAIND_BIN, or build ../grain-cog)")
 }
 
 func connect(socketPath, tcpAddr, graindBin string, useSocket bool) (*rpc.Client, error) {

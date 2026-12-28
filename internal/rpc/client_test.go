@@ -135,6 +135,8 @@ func TestNDJSONClientRoundtripAndRaceSafety(t *testing.T) {
 
 func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	candidates := []string{
+		filepath.Join("..", "..", "..", "grain-cog", "target", "release", "graind"),
+		filepath.Join("..", "..", "..", "grain-cog", "target", "debug", "graind"),
 		filepath.Join("..", "..", "..", "grain-ai", "target", "release", "graind"),
 		filepath.Join("..", "..", "..", "grain-ai", "target", "debug", "graind"),
 	}
