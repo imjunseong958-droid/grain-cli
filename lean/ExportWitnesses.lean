@@ -26,6 +26,7 @@ def main : IO Unit := do
   let kinds := ["necklace", "cube", "graph", "invalid"]
   let cmds := [
     "version", "ping", "health", "verify", "daemon",
+    "kernel", "swe", "pcwc",
     "fock", "site", "port", "audio", "physics", "vision", "lang", "sym", "prover",
     "geo", "alg", "logic", "mem", "rpc", "sgd_train"
   ]

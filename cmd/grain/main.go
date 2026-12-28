@@ -219,6 +219,9 @@ Global transport flags (before subcommand):
 Commands:
   grain version [--local] | ping | health | verify
   grain daemon <start|stop|status>
+  grain kernel <simd-bench|tap-bench>            ARM64 NEON INT4xINT8 & L1-resident TAP-LLB
+  grain swe localize --root . --q "..."          Bounded zero-KV SWE codebase localizer
+  grain pcwc compile --op <op>                   Proof-Carrying Weight/Operator Compiler (0 SGD)
   grain fock <write|query|stats|reset>           Zero-KV retrievalized Fock-Dirac memory
   grain site <scan|query>                        Grothendieck Site workspace code oracle
   grain port <stats|reset>                       Boundary port budget & KV=0B audit
@@ -226,7 +229,7 @@ Commands:
   grain physics <llb|lqr|symplectic>             Zero-sqrt Spinor/LLG, DARE LQR & Symplectic Verlet
   grain vision <gauss-bonnet>                    Discrete Gauss-Bonnet curvature
   grain lang <pregroup|recurrence>               Lambek Pregroup (EN/KO) & Blind Hankel Recurrence
-  grain sym <sturm|risch>                        Sturm real roots & Risch symbolic integration
+  grain sym <sturm|risch|egraph|qp>              Sturm roots, Risch integral, E-Graph & KKT QP
   grain prover verify --code '<lean4>'           Live Lean 4 kernel verification (0 sorryAx)
   grain geo <poincare|so3|chebyshev>             Hyperbolic, SO(3) Karcher & Chebyshev spectral
   grain alg <ntt|fwht|rns|lll|farkas>            NTT GF(998244353), FWHT, RNS/CRT, LLL & Farkas LRA
@@ -314,6 +317,66 @@ func run(args []string) error {
 		method = "grain.health"
 	case "verify":
 		method = "grain.verify_all"
+	case "kernel":
+		if len(subArgs) == 0 {
+			return fmt.Errorf("usage: grain kernel <simd-bench|tap-bench>")
+		}
+		switch subArgs[0] {
+		case "simd-bench":
+			fs := flag.NewFlagSet("kernel simd-bench", flag.ContinueOnError)
+			dim := fs.Int("dim", 256, "dot product dimension")
+			iters := fs.Int("iters", 200, "benchmark iterations")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			method = "kernel.simd_bench"
+			params = map[string]any{"dim": *dim, "iters": *iters}
+		case "tap-bench":
+			fs := flag.NewFlagSet("kernel tap-bench", flag.ContinueOnError)
+			channels := fs.Int("channels", 64, "TAP-LLB spinor channels [8..2048]")
+			steps := fs.Int("steps", 32, "persistent loop steps [1..128]")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			method = "kernel.tap_bench"
+			params = map[string]any{
+				"channels": rpc.ClampTapChannels(*channels),
+				"steps":    rpc.ClampTapSteps(*steps),
+			}
+		default:
+			return fmt.Errorf("unknown kernel subcommand %q", subArgs[0])
+		}
+	case "swe":
+		if len(subArgs) == 0 || subArgs[0] != "localize" {
+			return fmt.Errorf("usage: grain swe localize --root . --q '<query>' [--rounds 3]")
+		}
+		fs := flag.NewFlagSet("swe localize", flag.ContinueOnError)
+		root := fs.String("root", ".", "workspace directory")
+		q := fs.String("q", "", "bug/symbol localization query")
+		rounds := fs.Int("rounds", 3, "bounded rounds [1..5]")
+		topK := fs.Int("top", 5, "top-k locations")
+		if err := fs.Parse(subArgs[1:]); err != nil {
+			return err
+		}
+		method = "swe.localize"
+		params = map[string]any{
+			"root":       *root,
+			"query":      *q,
+			"max_rounds": rpc.ClampSweRounds(*rounds),
+			"top_k":      *topK,
+		}
+	case "pcwc":
+		if len(subArgs) == 0 || subArgs[0] != "compile" {
+			return fmt.Errorf("usage: grain pcwc compile --op chebyshev_t4|cayley_norm|feistel_round|ntt_mod")
+		}
+		fs := flag.NewFlagSet("pcwc compile", flag.ContinueOnError)
+		op := fs.String("op", "chebyshev_t4", "operator name")
+		x := fs.Float64("x", 0.37, "sample test input")
+		if err := fs.Parse(subArgs[1:]); err != nil {
+			return err
+		}
+		method = "pcwc.compile"
+		params = map[string]any{"op": *op, "x": *x}
 	case "port":
 		if len(subArgs) == 0 || subArgs[0] == "stats" {
 			method = "port.stats"
@@ -521,6 +584,16 @@ func run(args []string) error {
 			}
 			method = "sym.risch"
 			params = map[string]any{"poly": poly, "a": *a}
+		case "egraph":
+			fs := flag.NewFlagSet("sym egraph", flag.ContinueOnError)
+			expr := fs.String("expr", "((x * 1) + 0)", "algebraic expression")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			method = "sym.egraph"
+			params = map[string]any{"expr": *expr}
+		case "qp":
+			method = "sym.qp"
 		default:
 			return fmt.Errorf("unknown sym subcommand %q", subArgs[0])
 		}
