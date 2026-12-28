@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	CLIVersionSerial = "grain-cli-0005"
-	EngineTarget     = "grain-0005"
-	ProtocolVersion  = "grain-rpc/0005"
+	CLIVersionSerial = "grain-cli-0006"
+	EngineTarget     = "grain-0006"
+	ProtocolVersion  = "grain-rpc/0006"
 )
 
 // ClampTreeDepth clamps Poincaré tree depth into [1, 10] (matching Lean 4 GrainCliProofs & grain-ai).

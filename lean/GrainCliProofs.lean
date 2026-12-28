@@ -8,8 +8,8 @@ Lean packages.
 
 namespace GrainCliProofs
 
-def cliVersionSerial : String := "grain-cli-0005"
-def protocolVersion : String := "grain-rpc/0005"
+def cliVersionSerial : String := "grain-cli-0006"
+def protocolVersion : String := "grain-rpc/0006"
 
 def clampTreeDepth (d : Nat) : Nat :=
   if d < 1 then 1 else if d > 10 then 10 else d
