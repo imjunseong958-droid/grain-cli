@@ -8,8 +8,8 @@ Lean packages.
 
 namespace GrainCliProofs
 
-def cliVersionSerial : String := "grain-cli-0004"
-def protocolVersion : String := "grain-rpc/0004"
+def cliVersionSerial : String := "grain-cli-0005"
+def protocolVersion : String := "grain-rpc/0005"
 
 def clampTreeDepth (d : Nat) : Nat :=
   if d < 1 then 1 else if d > 10 then 10 else d
@@ -22,10 +22,13 @@ def isValidBurnsideKind (k : String) : Bool :=
 
 def isValidCommandGroup (c : String) : Bool :=
   c == "version" || c == "ping" || c == "health" || c == "verify" || c == "daemon" ||
-  c == "agent" || c == "multimodal" || c == "verifier" || c == "kernel" || c == "swe" || c == "pcwc" ||
+  c == "agent" || c == "multimodal" || c == "rsi" || c == "verifier" || c == "kernel" || c == "swe" || c == "pcwc" ||
   c == "fock" || c == "site" || c == "port" || c == "audio" || c == "physics" ||
   c == "vision" || c == "lang" || c == "sym" || c == "prover" ||
   c == "geo" || c == "alg" || c == "logic" || c == "mem" || c == "rpc"
+
+def canPromoteRsi (prev curr sgd kv : Nat) : Bool :=
+  Nat.ble prev curr && Nat.beq sgd 0 && Nat.beq kv 0
 
 def clampLoopSteps (s : Nat) : Nat :=
   if s < 1 then 1 else if s > 8 then 8 else s
@@ -103,6 +106,15 @@ theorem loop_step_clamp_and_multimodal_group_exact :
     clampLoopSteps 0 = 1 ∧ clampLoopSteps 99 = 8 ∧
     isValidCommandGroup "multimodal" = true ∧
     isValidCommandGroup "backprop" = false :=
+  ⟨rfl, rfl, rfl, rfl⟩
+
+/-- **Theorem 9 (`rsi_command_group_and_gate_exact`)**:
+`rsi` command group allowlist and monotone zero-SGD/zero-KV RSI promotion gate (`axioms=[]`). -/
+theorem rsi_command_group_and_gate_exact :
+    isValidCommandGroup "rsi" = true ∧
+    canPromoteRsi 32 34 0 0 = true ∧
+    canPromoteRsi 34 32 0 0 = false ∧
+    canPromoteRsi 32 34 1 0 = false :=
   ⟨rfl, rfl, rfl, rfl⟩
 
 end GrainCliProofs

@@ -221,11 +221,12 @@ Commands:
   grain daemon <start|stop|status>
   grain agent step --goal "..." [--root .]       End-to-end zero-SGD/zero-KV cognitive step
   grain multimodal step [--text "..."] [--freq]  Unified Audio+Vision+Lang+TAP-LLB+Sheaf fusion
+  grain rsi certify [--prev-passed 32]           Monotone Zero-SGD/Zero-KV RSI generation certifier
   grain verifier run --kind <kind> [--cwd .]     Allowlisted compiler/test/Lean verifier
   grain kernel <simd-bench|tap-bench>            ARM64 NEON INT4xINT8 & L1-resident TAP-LLB
   grain swe <localize|patch|loop>                Zero-KV SWE localizer, patcher & atomic rollback loop
   grain pcwc compile --op <op>                   Proof-Carrying Weight/Operator Compiler (0 SGD)
-  grain fock <write|query|stats|reset>           Zero-KV retrievalized Fock-Dirac memory
+  grain fock <write|query|stats|reset|save|load> Zero-KV Byzantine-verified Fock-Dirac memory
   grain site <scan|query>                        Grothendieck Site workspace code oracle
   grain port <stats|reset>                       Boundary port budget & KV=0B audit
   grain audio <push|query|reset|esprit>          Zero-KV AudioRingBuffer & Prony super-resolution
@@ -348,6 +349,22 @@ func run(args []string) error {
 		}
 		method = "multimodal.step"
 		params = map[string]any{"text": *text, "audio_freq_hz": *freq}
+	case "rsi":
+		if len(subArgs) == 0 || subArgs[0] != "certify" {
+			return fmt.Errorf("usage: grain rsi certify [--prev-passed 32] [--lean-code '<lean4>']")
+		}
+		fs := flag.NewFlagSet("rsi certify", flag.ContinueOnError)
+		prev := fs.Int("prev-passed", 32, "previous generation verified engine count")
+		leanCode := fs.String("lean-code", "", "optional Lean 4 proof snippet to check")
+		if err := fs.Parse(subArgs[1:]); err != nil {
+			return err
+		}
+		p := map[string]any{"prev_passed": *prev}
+		if *leanCode != "" {
+			p["lean_code"] = *leanCode
+		}
+		method = "rsi.certify"
+		params = p
 	case "verifier":
 		if len(subArgs) == 0 || subArgs[0] != "run" {
 			return fmt.Errorf("usage: grain verifier run --kind cargo_test|cargo_clippy|go_test|go_vet|lean_build [--cwd .]")
@@ -513,8 +530,26 @@ func run(args []string) error {
 			method = "fock.stats"
 		case "reset":
 			method = "fock.reset"
+		case "save":
+			fs := flag.NewFlagSet("fock save", flag.ContinueOnError)
+			root := fs.String("root", ".", "workspace directory")
+			relPath := fs.String("path", "fock_snapshot.json", "safe relative snapshot path")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			method = "fock.save"
+			params = map[string]any{"root": *root, "rel_path": *relPath}
+		case "load":
+			fs := flag.NewFlagSet("fock load", flag.ContinueOnError)
+			root := fs.String("root", ".", "workspace directory")
+			relPath := fs.String("path", "fock_snapshot.json", "safe relative snapshot path")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			method = "fock.load"
+			params = map[string]any{"root": *root, "rel_path": *relPath}
 		default:
-			return fmt.Errorf("unknown fock subcommand %q", subArgs[0])
+			return fmt.Errorf("unknown fock subcommand %q (want write|query|stats|reset|save|load)", subArgs[0])
 		}
 	case "site":
 		if len(subArgs) == 0 {
