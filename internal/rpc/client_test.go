@@ -176,8 +176,20 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("grain.verify_all", nil, &verify); err != nil {
 		t.Fatalf("grain.verify_all: %v", err)
 	}
-	if !verify.OK || verify.Passed != 24 || verify.Total != 24 {
+	if !verify.OK || verify.Passed != 28 || verify.Total != 28 {
 		t.Fatalf("grain.verify_all failed: %+v", verify)
+	}
+
+	// Hardware SIMD INT4xINT8 bit-exact check
+	var simdRes struct {
+		BitExact     bool   `json:"bit_exact"`
+		KVCacheBytes uint64 `json:"kv_cache_bytes"`
+	}
+	if err := client.Call("kernel.simd_bench", map[string]any{"dim": 256, "iters": 20}, &simdRes); err != nil {
+		t.Fatalf("kernel.simd_bench: %v", err)
+	}
+	if !simdRes.BitExact || simdRes.KVCacheBytes != 0 {
+		t.Fatalf("unexpected kernel.simd_bench: %+v", simdRes)
 	}
 
 	// Stateful zero-KV Fock retrieval roundtrip over stdio

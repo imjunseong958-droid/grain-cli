@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	CLIVersionSerial = "grain-cli-0001"
-	EngineTarget     = "grain-0001"
-	ProtocolVersion  = "grain-rpc/0001"
+	CLIVersionSerial = "grain-cli-0002"
+	EngineTarget     = "grain-0002"
+	ProtocolVersion  = "grain-rpc/0002"
 )
 
 // ClampTreeDepth clamps Poincaré tree depth into [1, 10] (matching Lean 4 GrainCliProofs & grain-ai).
@@ -51,10 +51,44 @@ func IsValidBurnsideKind(kind string) bool {
 	}
 }
 
+// ClampSweRounds clamps SWE localization rounds into [1, 5] (matching Lean 4 & grain-ai).
+func ClampSweRounds(r int) int {
+	if r < 1 {
+		return 1
+	}
+	if r > 5 {
+		return 5
+	}
+	return r
+}
+
+// ClampTapChannels clamps TAP-LLB channels into [8, 2048] (matching Lean 4 & grain-ai).
+func ClampTapChannels(c int) int {
+	if c < 8 {
+		return 8
+	}
+	if c > 2048 {
+		return 2048
+	}
+	return c
+}
+
+// ClampTapSteps clamps TAP-LLB steps into [1, 128] (matching Lean 4 & grain-ai).
+func ClampTapSteps(k int) int {
+	if k < 1 {
+		return 1
+	}
+	if k > 128 {
+		return 128
+	}
+	return k
+}
+
 // IsValidCommandGroup validates top-level CLI domain commands (matching Lean 4 GrainCliProofs).
 func IsValidCommandGroup(cmd string) bool {
 	switch cmd {
 	case "version", "ping", "health", "verify", "daemon",
+		"kernel", "swe", "pcwc",
 		"fock", "site", "port", "audio", "physics", "vision", "lang", "sym", "prover",
 		"geo", "alg", "logic", "mem", "rpc":
 		return true

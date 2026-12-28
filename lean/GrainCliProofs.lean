@@ -8,8 +8,8 @@ Lean packages.
 
 namespace GrainCliProofs
 
-def cliVersionSerial : String := "grain-cli-0001"
-def protocolVersion : String := "grain-rpc/0001"
+def cliVersionSerial : String := "grain-cli-0002"
+def protocolVersion : String := "grain-rpc/0002"
 
 def clampTreeDepth (d : Nat) : Nat :=
   if d < 1 then 1 else if d > 10 then 10 else d
@@ -22,6 +22,7 @@ def isValidBurnsideKind (k : String) : Bool :=
 
 def isValidCommandGroup (c : String) : Bool :=
   c == "version" || c == "ping" || c == "health" || c == "verify" || c == "daemon" ||
+  c == "kernel" || c == "swe" || c == "pcwc" ||
   c == "fock" || c == "site" || c == "port" || c == "audio" || c == "physics" ||
   c == "vision" || c == "lang" || c == "sym" || c == "prover" ||
   c == "geo" || c == "alg" || c == "logic" || c == "mem" || c == "rpc"

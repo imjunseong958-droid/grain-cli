@@ -1,6 +1,6 @@
-# grain-cli (`grain-cli-0001`)
+# grain-cli (`grain-cli-0002`)
 
-**`grain-cli`** is the standalone zero-dependency Go CLI for [`grain-ai`](https://github.com/imjunseong958-droid/grain-ai) (`grain-0001`), communicating with `graind` over NDJSON JSON-RPC 2.0 (`grain-rpc/0001`) via stdio, Unix domain sockets, or TCP.
+**`grain-cli`** is the standalone zero-dependency Go CLI for [`grain-ai`](https://github.com/imjunseong958-droid/grain-ai) (`grain-0002`), communicating with `graind` over NDJSON JSON-RPC 2.0 (`grain-rpc/0002`) via stdio, Unix domain sockets, or TCP.
 
 ## Build, Run & Verify
 
@@ -20,13 +20,15 @@ go build -o ./bin/grain ./cmd/grain
 
 # Or run stateless commands over auto-spawned stdio
 ./bin/grain verify
-./bin/grain physics llb --steps 50
-./bin/grain lang pregroup
-./bin/grain sym risch --poly 0,0,1 --a 1
+./bin/grain kernel simd-bench --dim 256 --iters 200
+./bin/grain kernel tap-bench --channels 64 --steps 32
+./bin/grain swe localize --root ../grain-ai --q "FockRetrievalStore"
+./bin/grain pcwc compile --op chebyshev_t4
+./bin/grain sym qp
 ./bin/grain prover verify --code 'theorem grain_ok : 2 + 2 = 4 := rfl'
 
 # Verify pure zero-axiom Lean 4 protocol proofs & golden witnesses
 (cd lean && lake build GrainCliProofs && lake env lean --run ExportWitnesses.lean | diff -u golden_witnesses.json -)
 ```
 
-Releases and wire protocols follow 4-digit zero-padded serials (`grain-cli-0001`, `grain-rpc/0001`), matching `grain-ai`.
+Releases and wire protocols follow 4-digit zero-padded serials (`grain-cli-0002`, `grain-rpc/0002`), matching `grain-ai`.
