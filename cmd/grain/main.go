@@ -25,8 +25,14 @@ Commands:
   grain repl                                     Persistent-session interactive Zero-KV REPL
   grain agent step --goal "..." [--root .]       End-to-end zero-SGD/zero-KV cognitive step
   grain multimodal step [--text "..."] [--freq]  Unified Audio+Vision+Lang+TAP-LLB+Sheaf fusion
-  grain rsi certify [--prev-passed 34]           Monotone Zero-SGD/Zero-KV RSI generation certifier
-  grain cluster consensus [--corrupt 1,6]        8-node GF(257) RS(8,4) Byzantine quorum consensus
+  grain rsi <certify|auto|wake-sleep|persist|load|multi-gen>  Zero-SGD/Zero-KV RSI & persistent multi-gen
+  grain cluster <consensus|sheaf-merge>          8-node GF(257) RS(8,4) Byzantine consensus & Sheaf-Merge
+  grain router solve --kind sequence --seq ...   Categorical Meta-Router + Tropical self-repair
+  grain grounding exec --utterance "..."         Bilingual CYK Pregroup grounding + String Diagram
+  grain memory sleep --masks 7,24 --query 3      FCA Galois lattice sleep consolidation
+  grain causal plan                              Interventional causal orientation + CTL safe-goal planner
+  grain percept bench                            Multi-scale PPM/WAV Copula-Tropical benchmark vs SGD
+  grain compiler optimize-swap                   Proof-Carrying E-Graph -> Horner/Shift PCWC hot-swap
   grain verifier run --kind <kind> [--cwd .]     Allowlisted compiler/test/Lean verifier
   grain kernel <simd-bench|tap-bench>            ARM64 NEON INT4xINT8 & L1-resident TAP-LLB
   grain swe <localize|patch|loop>                Zero-KV SWE localizer, patcher & atomic rollback loop
@@ -157,44 +163,157 @@ func run(args []string) error {
 		method = "multimodal.step"
 		params = map[string]any{"text": *text, "audio_freq_hz": *freq}
 	case "rsi":
-		if len(subArgs) == 0 || subArgs[0] != "certify" {
-			return fmt.Errorf("usage: grain rsi certify [--prev-passed 32] [--lean-code '<lean4>']")
+		if len(subArgs) == 0 {
+			return fmt.Errorf("usage: grain rsi <certify|auto|wake-sleep|persist|load|multi-gen>")
 		}
-		fs := flag.NewFlagSet("rsi certify", flag.ContinueOnError)
-		prev := fs.Int("prev-passed", 32, "previous generation verified engine count")
-		leanCode := fs.String("lean-code", "", "optional Lean 4 proof snippet to check")
-		if err := fs.Parse(subArgs[1:]); err != nil {
-			return err
+		switch subArgs[0] {
+		case "certify":
+			fs := flag.NewFlagSet("rsi certify", flag.ContinueOnError)
+			prev := fs.Int("prev-passed", 36, "previous generation verified engine count")
+			leanCode := fs.String("lean-code", "", "optional Lean 4 proof snippet to check")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			p := map[string]any{"prev_passed": *prev}
+			if *leanCode != "" {
+				p["lean_code"] = *leanCode
+			}
+			method = "rsi.certify"
+			params = p
+		case "auto":
+			method = "rsi.autonomous_cycle"
+		case "wake-sleep":
+			method = "rsi.wake_sleep"
+		case "persist":
+			fs := flag.NewFlagSet("rsi persist", flag.ContinueOnError)
+			root := fs.String("root", ".", "snapshot root directory")
+			path := fs.String("path", "cognitive_gen.json", "relative snapshot path")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			method = "rsi.persist_snapshot"
+			params = map[string]any{"root": *root, "path": *path}
+		case "load":
+			fs := flag.NewFlagSet("rsi load", flag.ContinueOnError)
+			root := fs.String("root", ".", "snapshot root directory")
+			path := fs.String("path", "cognitive_gen.json", "relative snapshot path")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			method = "rsi.load_snapshot"
+			params = map[string]any{"root": *root, "path": *path}
+		case "multi-gen":
+			fs := flag.NewFlagSet("rsi multi-gen", flag.ContinueOnError)
+			root := fs.String("root", os.TempDir(), "snapshot root directory")
+			path := fs.String("path", "grain_multigen.json", "relative snapshot path")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			method = "rsi.multi_gen_cycle"
+			params = map[string]any{"root": *root, "path": *path}
+		default:
+			return fmt.Errorf("unknown rsi subcommand %q", subArgs[0])
 		}
-		p := map[string]any{"prev_passed": *prev}
-		if *leanCode != "" {
-			p["lean_code"] = *leanCode
-		}
-		method = "rsi.certify"
-		params = p
 	case "cluster":
-		if len(subArgs) == 0 || subArgs[0] != "consensus" {
-			return fmt.Errorf("usage: grain cluster consensus [--msg 17,42,108,255] [--corrupt 1,6]")
+		if len(subArgs) == 0 {
+			return fmt.Errorf("usage: grain cluster <consensus|sheaf-merge>")
 		}
-		fs := flag.NewFlagSet("cluster consensus", flag.ContinueOnError)
-		msgStr := fs.String("msg", "17,42,108,255", "4 integers in [0..256]")
-		corruptStr := fs.String("corrupt", "1,6", "comma-separated faulty replica indices [0..7]")
-		if err := fs.Parse(subArgs[1:]); err != nil {
-			return err
-		}
-		msg, err := parseIntSlice(*msgStr)
-		if err != nil {
-			return err
-		}
-		var corrupt []int64
-		if strings.TrimSpace(*corruptStr) != "" {
-			corrupt, err = parseIntSlice(*corruptStr)
+		switch subArgs[0] {
+		case "consensus":
+			fs := flag.NewFlagSet("cluster consensus", flag.ContinueOnError)
+			msgStr := fs.String("msg", "17,42,108,255", "4 integers in [0..256]")
+			corruptStr := fs.String("corrupt", "1,6", "comma-separated faulty replica indices [0..7]")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			msg, err := parseIntSlice(*msgStr)
 			if err != nil {
 				return err
 			}
+			var corrupt []int64
+			if strings.TrimSpace(*corruptStr) != "" {
+				corrupt, err = parseIntSlice(*corruptStr)
+				if err != nil {
+					return err
+				}
+			}
+			method = "cluster.consensus"
+			params = map[string]any{"msg": msg, "corrupt_indices": corrupt}
+		case "sheaf-merge":
+			fs := flag.NewFlagSet("cluster sheaf-merge", flag.ContinueOnError)
+			byzStr := fs.String("byzantine", "2,6", "comma-separated Byzantine peer indices [0..7]")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			byz, err := parseIntSlice(*byzStr)
+			if err != nil {
+				return err
+			}
+			method = "cluster.sheaf_merge"
+			params = map[string]any{"byzantine_nodes": byz}
+		default:
+			return fmt.Errorf("unknown cluster subcommand %q", subArgs[0])
 		}
-		method = "cluster.consensus"
-		params = map[string]any{"msg": msg, "corrupt_indices": corrupt}
+	case "router":
+		if len(subArgs) == 0 || subArgs[0] != "solve" {
+			return fmt.Errorf("usage: grain router solve --kind sequence --seq 1,1,2,3,5,8")
+		}
+		fs := flag.NewFlagSet("router solve", flag.ContinueOnError)
+		kind := fs.String("kind", "sequence", "problem kind (sequence|graph)")
+		seqStr := fs.String("seq", "1,1,2,3,5,8", "comma-separated sequence values")
+		if err := fs.Parse(subArgs[1:]); err != nil {
+			return err
+		}
+		seq, err := parseFloatSlice(*seqStr)
+		if err != nil {
+			return err
+		}
+		method = "router.solve"
+		params = map[string]any{"kind": *kind, "sequence": seq}
+	case "grounding":
+		if len(subArgs) == 0 || subArgs[0] != "exec" {
+			return fmt.Errorf("usage: grain grounding exec --utterance '<text>' [--audio-hz 880]")
+		}
+		fs := flag.NewFlagSet("grounding exec", flag.ContinueOnError)
+		utt := fs.String("utterance", "로봇이 신호와 그래프를 검증한다", "EN/KO utterance")
+		hz := fs.Float64("audio-hz", 880.0, "optional probe audio Hz")
+		if err := fs.Parse(subArgs[1:]); err != nil {
+			return err
+		}
+		method = "grounding.execute"
+		params = map[string]any{"utterance": *utt, "audio_hz": *hz}
+	case "memory":
+		if len(subArgs) == 0 || subArgs[0] != "sleep" {
+			return fmt.Errorf("usage: grain memory sleep --masks 7,24 --attrs 5 --query 3")
+		}
+		fs := flag.NewFlagSet("memory sleep", flag.ContinueOnError)
+		masksStr := fs.String("masks", "7,24", "comma-separated episode bitmasks")
+		attrs := fs.Int("attrs", 5, "number of FCA attributes")
+		query := fs.Uint64("query", 3, "zero-shot query bitmask")
+		if err := fs.Parse(subArgs[1:]); err != nil {
+			return err
+		}
+		masks, err := parseIntSlice(*masksStr)
+		if err != nil {
+			return err
+		}
+		method = "memory.sleep_consolidate"
+		params = map[string]any{"episode_masks": masks, "num_attrs": *attrs, "query_mask": *query}
+	case "causal":
+		if len(subArgs) == 0 || subArgs[0] != "plan" {
+			return fmt.Errorf("usage: grain causal plan")
+		}
+		method = "causal.world_plan"
+	case "percept":
+		if len(subArgs) == 0 || subArgs[0] != "bench" {
+			return fmt.Errorf("usage: grain percept bench")
+		}
+		method = "percept.benchmark"
+	case "compiler":
+		if len(subArgs) == 0 || subArgs[0] != "optimize-swap" {
+			return fmt.Errorf("usage: grain compiler optimize-swap")
+		}
+		method = "compiler.optimize_swap"
 	case "verifier":
 		if len(subArgs) == 0 || subArgs[0] != "run" {
 			return fmt.Errorf("usage: grain verifier run --kind cargo_test|cargo_clippy|go_test|go_vet|lean_build [--cwd .]")

@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	CLIVersionSerial = "grain-cli-0007"
-	EngineTarget     = "grain-cog-0007"
-	ProtocolVersion  = "grain-rpc/0007"
+	CLIVersionSerial = "grain-cli-0008"
+	EngineTarget     = "grain-cog-0008"
+	ProtocolVersion  = "grain-rpc/0008"
 )
 
 // ClampTreeDepth clamps Poincaré tree depth into [1, 10] (matching Lean 4 GrainCliProofs & grain-cog).
@@ -115,6 +115,7 @@ func IsValidCommandGroup(cmd string) bool {
 	switch cmd {
 	case "version", "ping", "health", "verify", "daemon", "repl",
 		"agent", "multimodal", "rsi", "cluster", "verifier", "kernel", "swe", "pcwc",
+		"router", "grounding", "memory", "causal", "percept", "compiler",
 		"fock", "site", "port", "audio", "physics", "vision", "lang", "sym", "prover",
 		"geo", "alg", "logic", "mem", "rpc":
 		return true
