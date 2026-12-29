@@ -303,7 +303,7 @@ func run(args []string) error {
 		params = map[string]any{"episode_masks": masks, "num_attrs": *attrs, "query_mask": *query}
 	case "causal":
 		if len(subArgs) == 0 {
-			return fmt.Errorf("usage: grain causal <plan|pomdp|zonotope-cyclic|taylor-zonotope|nonlinear-taylor-jet>")
+			return fmt.Errorf("usage: grain causal <plan|pomdp|zonotope-cyclic|taylor-zonotope|nonlinear-taylor-jet|cbf-4d-taylor-jet>")
 		}
 		switch subArgs[0] {
 		case "plan":
@@ -316,12 +316,14 @@ func run(args []string) error {
 			method = "causal.taylor_zonotope_bench"
 		case "nonlinear-taylor-jet":
 			method = "causal.nonlinear_taylor_jet_bench"
+		case "cbf-4d-taylor-jet":
+			method = "causal.cbf_4d_taylor_jet_bench"
 		default:
 			return fmt.Errorf("unknown causal subcommand %q", subArgs[0])
 		}
 	case "percept":
 		if len(subArgs) == 0 {
-			return fmt.Errorf("usage: grain percept <bench|scattering|se2-discocat|3d-ph-discocat|multiobj-3d-quantifier>")
+			return fmt.Errorf("usage: grain percept <bench|scattering|se2-discocat|3d-ph-discocat|multiobj-3d-quantifier|three-obj-occluded-ltl>")
 		}
 		switch subArgs[0] {
 		case "bench":
@@ -334,12 +336,14 @@ func run(args []string) error {
 			method = "percept.3d_ph_discocat_bench"
 		case "multiobj-3d-quantifier":
 			method = "percept.multiobj_3d_quantifier_bench"
+		case "three-obj-occluded-ltl":
+			method = "percept.three_obj_occluded_ltl_bench"
 		default:
 			return fmt.Errorf("unknown percept subcommand %q", subArgs[0])
 		}
 	case "compiler":
 		if len(subArgs) == 0 {
-			return fmt.Errorf("usage: grain compiler <optimize-swap|simd-hotswap|tropical-scattering|2d-lifting-ntt|multiscale-rns>")
+			return fmt.Errorf("usage: grain compiler <optimize-swap|simd-hotswap|tropical-scattering|2d-lifting-ntt|multiscale-rns|3layer-rns-ntt>")
 		}
 		switch subArgs[0] {
 		case "optimize-swap":
@@ -382,6 +386,16 @@ func run(args []string) error {
 			}
 			method = "simd.multiscale_rns_bench"
 			params = map[string]any{"batch_images": *batch, "image_dim": *dim, "mat_dim": *matDim}
+		case "3layer-rns-ntt":
+			fs := flag.NewFlagSet("compiler 3layer-rns-ntt", flag.ContinueOnError)
+			batch := fs.Int("batch", 256, "2D image batch size")
+			dim := fs.Int("dim", 64, "2D image width/height")
+			nttLen := fs.Int("ntt-len", 2048, "5-prime RNSxNTT polynomial length")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			method = "simd.3layer_rns_ntt_bench"
+			params = map[string]any{"batch_images": *batch, "image_dim": *dim, "ntt_len": *nttLen}
 		default:
 			return fmt.Errorf("unknown compiler subcommand %q", subArgs[0])
 		}
@@ -449,7 +463,7 @@ func run(args []string) error {
 		}
 	case "swe":
 		if len(subArgs) == 0 {
-			return fmt.Errorf("usage: grain swe <localize|patch|multicrate|polonius-13crate|send-sync-30bug|grain-cog-40mut>")
+			return fmt.Errorf("usage: grain swe <localize|patch|multicrate|polonius-13crate|send-sync-30bug|grain-cog-40mut|grain-cog-50mut>")
 		}
 		switch subArgs[0] {
 		case "multicrate":
@@ -460,6 +474,8 @@ func run(args []string) error {
 			method = "swe.send_sync_30bug_repair"
 		case "grain-cog-40mut":
 			method = "swe.grain_cog_40mut_repair"
+		case "grain-cog-50mut":
+			method = "swe.grain_cog_50_mutation_repair"
 		case "localize":
 			fs := flag.NewFlagSet("swe localize", flag.ContinueOnError)
 			root := fs.String("root", ".", "workspace directory")
@@ -774,7 +790,7 @@ func run(args []string) error {
 		}
 	case "prover":
 		if len(subArgs) == 0 {
-			return fmt.Errorf("usage: grain prover <verify|egraph-lean|poly-reflection|int-poly-cofactor>")
+			return fmt.Errorf("usage: grain prover <verify|egraph-lean|poly-reflection|int-poly-cofactor|groebner-sos>")
 		}
 		switch subArgs[0] {
 		case "egraph-lean":
@@ -783,6 +799,8 @@ func run(args []string) error {
 			method = "symbolic.poly_reflection_prover"
 		case "int-poly-cofactor":
 			method = "symbolic.int_poly_cofactor_prover"
+		case "groebner-sos":
+			method = "symbolic.groebner_sos_prover"
 		case "verify":
 			fs := flag.NewFlagSet("prover verify", flag.ContinueOnError)
 			code := fs.String("code", "theorem grain_ok : 2 + 2 = 4 := rfl", "Lean 4 snippet to verify")
