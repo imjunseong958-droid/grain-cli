@@ -303,7 +303,7 @@ func run(args []string) error {
 		params = map[string]any{"episode_masks": masks, "num_attrs": *attrs, "query_mask": *query}
 	case "causal":
 		if len(subArgs) == 0 {
-			return fmt.Errorf("usage: grain causal <plan|pomdp|zonotope-cyclic|taylor-zonotope>")
+			return fmt.Errorf("usage: grain causal <plan|pomdp|zonotope-cyclic|taylor-zonotope|nonlinear-taylor-jet>")
 		}
 		switch subArgs[0] {
 		case "plan":
@@ -314,12 +314,14 @@ func run(args []string) error {
 			method = "causal.zonotope_cyclic_bench"
 		case "taylor-zonotope":
 			method = "causal.taylor_zonotope_bench"
+		case "nonlinear-taylor-jet":
+			method = "causal.nonlinear_taylor_jet_bench"
 		default:
 			return fmt.Errorf("unknown causal subcommand %q", subArgs[0])
 		}
 	case "percept":
 		if len(subArgs) == 0 {
-			return fmt.Errorf("usage: grain percept <bench|scattering|se2-discocat|3d-ph-discocat>")
+			return fmt.Errorf("usage: grain percept <bench|scattering|se2-discocat|3d-ph-discocat|multiobj-3d-quantifier>")
 		}
 		switch subArgs[0] {
 		case "bench":
@@ -330,12 +332,14 @@ func run(args []string) error {
 			method = "percept.se2_discocat_bench"
 		case "3d-ph-discocat":
 			method = "percept.3d_ph_discocat_bench"
+		case "multiobj-3d-quantifier":
+			method = "percept.multiobj_3d_quantifier_bench"
 		default:
 			return fmt.Errorf("unknown percept subcommand %q", subArgs[0])
 		}
 	case "compiler":
 		if len(subArgs) == 0 {
-			return fmt.Errorf("usage: grain compiler <optimize-swap|simd-hotswap|tropical-scattering|2d-lifting-ntt>")
+			return fmt.Errorf("usage: grain compiler <optimize-swap|simd-hotswap|tropical-scattering|2d-lifting-ntt|multiscale-rns>")
 		}
 		switch subArgs[0] {
 		case "optimize-swap":
@@ -368,6 +372,16 @@ func run(args []string) error {
 			}
 			method = "simd.2d_lifting_ntt_bench"
 			params = map[string]any{"batch_images": *batch, "image_dim": *dim, "ntt_len": *nttLen}
+		case "multiscale-rns":
+			fs := flag.NewFlagSet("compiler multiscale-rns", flag.ContinueOnError)
+			batch := fs.Int("batch", 256, "2D image batch size")
+			dim := fs.Int("dim", 64, "2D image width/height")
+			matDim := fs.Int("mat-dim", 64, "RNS matrix dimension")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			method = "simd.multiscale_rns_bench"
+			params = map[string]any{"batch_images": *batch, "image_dim": *dim, "mat_dim": *matDim}
 		default:
 			return fmt.Errorf("unknown compiler subcommand %q", subArgs[0])
 		}
@@ -435,7 +449,7 @@ func run(args []string) error {
 		}
 	case "swe":
 		if len(subArgs) == 0 {
-			return fmt.Errorf("usage: grain swe <localize|patch|multicrate|polonius-13crate|send-sync-30bug>")
+			return fmt.Errorf("usage: grain swe <localize|patch|multicrate|polonius-13crate|send-sync-30bug|grain-cog-40mut>")
 		}
 		switch subArgs[0] {
 		case "multicrate":
@@ -444,6 +458,8 @@ func run(args []string) error {
 			method = "swe.polonius_13crate_repair"
 		case "send-sync-30bug":
 			method = "swe.send_sync_30bug_repair"
+		case "grain-cog-40mut":
+			method = "swe.grain_cog_40mut_repair"
 		case "localize":
 			fs := flag.NewFlagSet("swe localize", flag.ContinueOnError)
 			root := fs.String("root", ".", "workspace directory")
@@ -758,13 +774,15 @@ func run(args []string) error {
 		}
 	case "prover":
 		if len(subArgs) == 0 {
-			return fmt.Errorf("usage: grain prover <verify|egraph-lean|poly-reflection>")
+			return fmt.Errorf("usage: grain prover <verify|egraph-lean|poly-reflection|int-poly-cofactor>")
 		}
 		switch subArgs[0] {
 		case "egraph-lean":
 			method = "prover.egraph_lean_bench"
 		case "poly-reflection":
 			method = "symbolic.poly_reflection_prover"
+		case "int-poly-cofactor":
+			method = "symbolic.int_poly_cofactor_prover"
 		case "verify":
 			fs := flag.NewFlagSet("prover verify", flag.ContinueOnError)
 			code := fs.String("code", "theorem grain_ok : 2 + 2 = 4 := rfl", "Lean 4 snippet to verify")
