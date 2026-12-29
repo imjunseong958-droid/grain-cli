@@ -102,14 +102,14 @@ func runCmdInDir(dir string, name string, args ...string) (string, error) {
 }
 
 // runAutonomousWorktreePatch executes the `0020` Compositional RSI pipeline:
-// 1. Queries `graind` (`research.propose_patch`) for a Lean-verified, gln-Export-Kernel-sealed patch,
-//    passing Obstruction Memory exclusions so previously failed candidates are skipped.
-// 2. Spawns an isolated `git worktree` (NEVER mutating the user's working tree or main branch).
-// 3. Applies the verified patch inside the worktree and runs the repository's native test suite.
-// 4. On any failure: atomically removes the worktree, records the candidate into Obstruction Memory
-//    (both in-daemon via `research.record_patch_obstruction` and locally per repo+HEAD), and
-//    advances to the next candidate up to `maxAttempts`.
-// 5. On full pass: commits on the isolated branch, and if `submitPR` is true, pushes & opens a PR.
+//  1. Queries `graind` (`research.propose_patch`) for a Lean-verified, gln-Export-Kernel-sealed patch,
+//     passing Obstruction Memory exclusions so previously failed candidates are skipped.
+//  2. Spawns an isolated `git worktree` (NEVER mutating the user's working tree or main branch).
+//  3. Applies the verified patch inside the worktree and runs the repository's native test suite.
+//  4. On any failure: atomically removes the worktree, records the candidate into Obstruction Memory
+//     (both in-daemon via `research.record_patch_obstruction` and locally per repo+HEAD), and
+//     advances to the next candidate up to `maxAttempts`.
+//  5. On full pass: commits on the isolated branch, and if `submitPR` is true, pushes & opens a PR.
 func runAutonomousWorktreePatch(
 	client *rpc.Client,
 	goal, repoRoot string,
