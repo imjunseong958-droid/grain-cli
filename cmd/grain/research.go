@@ -125,7 +125,7 @@ func runAutonomousResearch(
 
 func handleResearch(subArgs []string, sock, tcpAddr, graindBin string, useSocket, pretty bool) error {
 	if len(subArgs) == 0 {
-		return fmt.Errorf("usage: grain research <plan|run> --goal \"...\" [--rounds 3] [--source all|arxiv|openalex|epmc|s2] [--root .]")
+		return fmt.Errorf("usage: grain research <plan|run|patch> --goal \"...\" [--rounds 3] [--source all|arxiv|openalex|epmc|s2] [--root .] [--submit-pr]")
 	}
 	sub := subArgs[0]
 	fs := flag.NewFlagSet("research "+sub, flag.ContinueOnError)
@@ -136,11 +136,16 @@ func handleResearch(subArgs []string, sock, tcpAddr, graindBin string, useSocket
 	source := fs.String("source", "all", "literature source (all|arxiv|openalex|epmc|s2)")
 	maxPapers := fs.Int("max-papers", 3, "papers per source per round")
 	outDir := fs.String("out", "/tmp/grain_research_session", "corpus output directory")
+	submitPR := fs.Bool("submit-pr", false, "push verified worktree branch and open GitHub PR (0020)")
+	keepWT := fs.Bool("keep-worktree", false, "keep isolated git worktree directory after run")
 	if err := fs.Parse(subArgs[1:]); err != nil {
 		return err
 	}
-	if strings.TrimSpace(*goal) == "" {
+	if sub != "patch" && strings.TrimSpace(*goal) == "" {
 		return fmt.Errorf("--goal is required")
+	}
+	if strings.TrimSpace(*goal) == "" {
+		*goal = "optimize workspace kernels"
 	}
 
 	c, err := connect(sock, tcpAddr, graindBin, useSocket)
@@ -173,7 +178,17 @@ func handleResearch(subArgs []string, sock, tcpAddr, graindBin string, useSocket
 			return err
 		}
 		return printRawJSON(raw, pretty)
+	case "patch":
+		res, err := runAutonomousWorktreePatch(c, *goal, *root, *submitPR, *keepWT)
+		if err != nil {
+			return err
+		}
+		raw, err := json.Marshal(res)
+		if err != nil {
+			return err
+		}
+		return printRawJSON(raw, pretty)
 	default:
-		return fmt.Errorf("unknown research subcommand %q (expected plan|run)", sub)
+		return fmt.Errorf("unknown research subcommand %q (expected plan|run|patch)", sub)
 	}
 }

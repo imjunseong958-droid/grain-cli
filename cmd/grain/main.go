@@ -23,7 +23,7 @@ Global transport flags (before subcommand):
 Commands:
   grain                                          Interactive Research Agent Chat (default when no args)
   grain chat [--root <dir>]                      Interactive Research Agent Chat (/research, /papers, /gh)
-  grain research <plan|run> --goal "..."         Goal-driven autonomous multi-round RSI research loop
+  grain research <plan|run|patch> --goal "..."   Goal-driven RSI loop & 0020 git worktree auto-patch/PR
   grain papers <search|fetch> --query "..."      Free open literature (arXiv, OpenAlex, Europe PMC, S2)
   grain gh <status|issues|prs|search-repos|search-code|issue-create>
                                                  Allowlisted GitHub CLI integration
