@@ -20,6 +20,12 @@ Global transport flags (before subcommand):
   --pretty          Pretty-print JSON output (default true)
 
 Commands:
+  grain                                          Interactive Research Agent Chat (default when no args)
+  grain chat [--root <dir>]                      Interactive Research Agent Chat (/research, /papers, /gh)
+  grain research <plan|run> --goal "..."         Goal-driven autonomous multi-round RSI research loop
+  grain papers <search|fetch> --query "..."      Free open literature (arXiv, OpenAlex, Europe PMC, S2)
+  grain gh <status|issues|prs|search-repos|search-code|issue-create>
+                                                 Allowlisted GitHub CLI integration
   grain version [--local] | ping | health | verify
   grain daemon <start|stop|status>
   grain repl                                     Persistent-session interactive Zero-KV REPL
@@ -75,24 +81,43 @@ func run(args []string) error {
 		return err
 	}
 	rest := global.Args()
-	if len(rest) == 0 || rest[0] == "help" || rest[0] == "--help" || rest[0] == "-h" {
+	if len(rest) > 0 && (rest[0] == "help" || rest[0] == "--help" || rest[0] == "-h") {
 		printUsage()
 		return nil
 	}
 
-	cmd := rest[0]
-	subArgs := rest[1:]
 	useSocket := *socketPath != ""
 	sock := *socketPath
 	if sock == "" {
 		sock = defaultSocket()
 	}
 
+	if len(rest) == 0 {
+		client, err := connect(sock, *tcpAddr, *graindBin, useSocket)
+		if err != nil {
+			return err
+		}
+		defer client.Close()
+		return handleChat(client, "", *pretty)
+	}
+
+	cmd := rest[0]
+	subArgs := rest[1:]
+
 	if cmd == "daemon" {
 		return handleDaemon(subArgs, *graindBin, sock)
 	}
 	if cmd == "arxiv" {
 		return handleArxiv(subArgs, sock, *tcpAddr, *graindBin, useSocket, *pretty)
+	}
+	if cmd == "papers" {
+		return handlePapers(subArgs, *pretty)
+	}
+	if cmd == "gh" {
+		return handleGh(subArgs, *pretty)
+	}
+	if cmd == "research" {
+		return handleResearch(subArgs, sock, *tcpAddr, *graindBin, useSocket, *pretty)
 	}
 
 	if cmd == "version" {
@@ -133,6 +158,13 @@ func run(args []string) error {
 	var params any
 
 	switch cmd {
+	case "chat":
+		fs := flag.NewFlagSet("chat", flag.ContinueOnError)
+		root := fs.String("root", "", "initial target workspace repository")
+		if err := fs.Parse(subArgs); err != nil {
+			return err
+		}
+		return handleChat(client, *root, *pretty)
 	case "repl":
 		return handleRepl(client, *pretty)
 	case "ping", "health":
