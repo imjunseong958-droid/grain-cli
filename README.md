@@ -1,6 +1,6 @@
-# grain-cli (`grain-cli-0015`)
+# grain-cli (`grain-cli-0016`)
 
-**`grain-cli`** is the standalone zero-dependency Go CLI for [`grain-cog`](https://github.com/imjunseong958-droid/grain-cog) (`grain-cog-0015`), communicating with `graind` over NDJSON JSON-RPC 2.0 (`grain-rpc/0015`) via stdio, Unix domain sockets, or TCP.
+**`grain-cli`** is the standalone zero-dependency Go CLI & interactive research agent for [`grain-cog`](https://github.com/imjunseong958-droid/grain-cog) (`grain-cog-0016`), communicating with `graind` over NDJSON JSON-RPC 2.0 (`grain-rpc/0016`) via stdio, Unix domain sockets, or TCP.
 
 ## Build, Run & Verify
 
@@ -8,6 +8,13 @@
 go vet ./...
 go test -v -race ./...
 go build -o ./bin/grain ./cmd/grain
+ln -sf "$(pwd)/bin/grain" ~/.local/bin/grain
+
+# Launch interactive Research Agent Chat (bare `grain`)
+grain
+./bin/grain papers search --query "wavelet scattering audio" --source all --max 2
+./bin/grain gh status
+./bin/grain research plan --goal "zero-sgd pdf layout parser" --root ../grain-cog
 
 # Manage persistent background graind daemon
 ./bin/grain daemon start
@@ -39,7 +46,7 @@ go build -o ./bin/grain ./cmd/grain
 (cd lean && lake build GrainCliProofs && lake env lean --run ExportWitnesses.lean | diff -u golden_witnesses.json -)
 ```
 
-Releases and wire protocols follow 4-digit zero-padded serials (`grain-cli-0015`, `grain-rpc/0015`), matching `grain-cog`.
+Releases and wire protocols follow 4-digit zero-padded serials (`grain-cli-0016`, `grain-rpc/0016`), matching `grain-cog`.
 
 ## License
 

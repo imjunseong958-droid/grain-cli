@@ -8,8 +8,8 @@ Lean packages.
 
 namespace GrainCliProofs
 
-def cliVersionSerial : String := "grain-cli-0015"
-def protocolVersion : String := "grain-rpc/0015"
+def cliVersionSerial : String := "grain-cli-0016"
+def protocolVersion : String := "grain-rpc/0016"
 
 def clampTreeDepth (d : Nat) : Nat :=
   if d < 1 then 1 else if d > 10 then 10 else d
@@ -22,11 +22,22 @@ def isValidBurnsideKind (k : String) : Bool :=
 
 def isValidCommandGroup (c : String) : Bool :=
   c == "version" || c == "ping" || c == "health" || c == "verify" || c == "daemon" || c == "repl" ||
+  c == "chat" || c == "papers" || c == "gh" || c == "research" || c == "core" || c == "arxiv" ||
   c == "agent" || c == "multimodal" || c == "rsi" || c == "cluster" || c == "verifier" || c == "kernel" || c == "swe" || c == "pcwc" ||
   c == "router" || c == "grounding" || c == "memory" || c == "causal" || c == "percept" || c == "compiler" || c == "swarm" ||
   c == "fock" || c == "site" || c == "port" || c == "audio" || c == "physics" ||
   c == "vision" || c == "lang" || c == "sym" || c == "prover" ||
   c == "geo" || c == "alg" || c == "logic" || c == "mem" || c == "rpc"
+
+def isAllowedPaperSource (s : String) : Bool :=
+  s == "all" || s == "arxiv" || s == "openalex" || s == "epmc" || s == "s2"
+
+def isAllowedGhAction (a : String) : Bool :=
+  a == "status" || a == "issues" || a == "prs" ||
+  a == "search-repos" || a == "search-code" || a == "issue-create"
+
+def clampResearchRounds (r : Nat) : Nat :=
+  if r < 1 then 1 else if r > 16 then 16 else r
 
 def canPromoteRsi (prev curr sgd kv : Nat) : Bool :=
   Nat.ble prev curr && Nat.beq sgd 0 && Nat.beq kv 0
@@ -212,5 +223,22 @@ theorem wave11_command_groups_and_87_promotion_exact :
     canPromoteRsi 81 87 0 0 = true ∧
     isValidCommandGroup "sgd_backprop" = false :=
   ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- **Theorem 19 (`agent_chat_and_tools_allowlist_exact`)**:
+Release `0016` allowlists interactive `chat`, multi-source `papers`, GitHub `gh`, and `research`
+command groups, open literature sources, GitHub actions, and research round clamps `[1, 16]` (`axioms=[]`). -/
+theorem agent_chat_and_tools_allowlist_exact :
+    isValidCommandGroup "chat" = true ∧
+    isValidCommandGroup "papers" = true ∧
+    isValidCommandGroup "gh" = true ∧
+    isValidCommandGroup "research" = true ∧
+    isAllowedPaperSource "openalex" = true ∧
+    isAllowedPaperSource "epmc" = true ∧
+    isAllowedPaperSource "paywall_scrape" = false ∧
+    isAllowedGhAction "issues" = true ∧
+    isAllowedGhAction "force_push" = false ∧
+    clampResearchRounds 0 = 1 ∧
+    clampResearchRounds 99 = 16 :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 end GrainCliProofs

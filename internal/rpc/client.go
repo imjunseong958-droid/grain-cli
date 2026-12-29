@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	CLIVersionSerial = "grain-cli-0015"
-	EngineTarget     = "grain-cog-0015"
-	ProtocolVersion  = "grain-rpc/0015"
+	CLIVersionSerial = "grain-cli-0016"
+	EngineTarget     = "grain-cog-0016"
+	ProtocolVersion  = "grain-rpc/0016"
 )
 
 // ClampTreeDepth clamps Poincaré tree depth into [1, 10] (matching Lean 4 GrainCliProofs & grain-cog).
@@ -113,8 +113,9 @@ func CanPromoteRSI(prevPassed, currPassed int, sgdSteps, kvBytes uint64) bool {
 // IsValidCommandGroup validates top-level CLI domain commands (matching Lean 4 GrainCliProofs).
 func IsValidCommandGroup(cmd string) bool {
 	switch cmd {
-	case "version", "ping", "health", "verify", "daemon", "repl",
-		"agent", "multimodal", "rsi", "cluster", "verifier", "kernel", "swe", "pcwc",
+	case "version", "ping", "health", "verify", "daemon", "repl", "chat",
+		"papers", "gh", "research", "core", "arxiv",
+		"agent", "multimodal", "rsi", "cluster", "swarm", "verifier", "kernel", "swe", "pcwc",
 		"router", "grounding", "memory", "causal", "percept", "compiler",
 		"fock", "site", "port", "audio", "physics", "vision", "lang", "sym", "prover",
 		"geo", "alg", "logic", "mem", "rpc":
@@ -122,6 +123,37 @@ func IsValidCommandGroup(cmd string) bool {
 	default:
 		return false
 	}
+}
+
+// IsAllowedPaperSource validates multi-source open academic literature sources (matching Lean 4).
+func IsAllowedPaperSource(source string) bool {
+	switch source {
+	case "all", "arxiv", "openalex", "epmc", "s2":
+		return true
+	default:
+		return false
+	}
+}
+
+// IsAllowedGhAction validates allowlisted GitHub CLI tool actions (matching Lean 4).
+func IsAllowedGhAction(action string) bool {
+	switch action {
+	case "status", "issues", "prs", "search-repos", "search-code", "issue-create":
+		return true
+	default:
+		return false
+	}
+}
+
+// ClampResearchRounds clamps autonomous research loop rounds into [1, 16] (matching Lean 4).
+func ClampResearchRounds(r int) int {
+	if r < 1 {
+		return 1
+	}
+	if r > 16 {
+		return 16
+	}
+	return r
 }
 
 // IsValidTransport validates wire transport modes (`stdio`, `unix`, `tcp`).
