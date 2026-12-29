@@ -178,7 +178,7 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("grain.verify_all", nil, &verify); err != nil {
 		t.Fatalf("grain.verify_all: %v", err)
 	}
-	if !verify.OK || verify.Passed != 57 || verify.Total != 57 {
+	if !verify.OK || verify.Passed != 63 || verify.Total != 63 {
 		t.Fatalf("grain.verify_all failed: %+v", verify)
 	}
 
@@ -210,7 +210,7 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("rsi.certify", map[string]any{"prev_passed": 32}, &rsiRes); err != nil {
 		t.Fatalf("rsi.certify: %v", err)
 	}
-	if !rsiRes.Promoted || rsiRes.CurrPassed != 57 || rsiRes.SGDSteps != 0 || rsiRes.KVCacheBytes != 0 || rsiRes.CertDigest == "" {
+	if !rsiRes.Promoted || rsiRes.CurrPassed != 63 || rsiRes.SGDSteps != 0 || rsiRes.KVCacheBytes != 0 || rsiRes.CertDigest == "" {
 		t.Fatalf("unexpected rsi.certify result: %+v", rsiRes)
 	}
 
@@ -354,6 +354,35 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	}
 	if !w6Causal.OK {
 		t.Fatalf("unexpected causal.zonotope_cyclic_bench: %+v", w6Causal)
+	}
+
+	// Wave 7 (0011) live E2E checks over stdio: 2D Lifting/NTT, 3D-PH/DisCoCat, Taylor-Zonotope
+	var w7Simd struct {
+		OK bool `json:"ok"`
+	}
+	if err := client.Call("simd.2d_lifting_ntt_bench", map[string]any{"batch_images": 8, "image_dim": 32, "ntt_len": 256}, &w7Simd); err != nil {
+		t.Fatalf("simd.2d_lifting_ntt_bench: %v", err)
+	}
+	if !w7Simd.OK {
+		t.Fatalf("unexpected simd.2d_lifting_ntt_bench: %+v", w7Simd)
+	}
+	var w7Percept struct {
+		OK bool `json:"ok"`
+	}
+	if err := client.Call("percept.3d_ph_discocat_bench", nil, &w7Percept); err != nil {
+		t.Fatalf("percept.3d_ph_discocat_bench: %v", err)
+	}
+	if !w7Percept.OK {
+		t.Fatalf("unexpected percept.3d_ph_discocat_bench: %+v", w7Percept)
+	}
+	var w7Causal struct {
+		OK bool `json:"ok"`
+	}
+	if err := client.Call("causal.taylor_zonotope_bench", nil, &w7Causal); err != nil {
+		t.Fatalf("causal.taylor_zonotope_bench: %v", err)
+	}
+	if !w7Causal.OK {
+		t.Fatalf("unexpected causal.taylor_zonotope_bench: %+v", w7Causal)
 	}
 
 	// Unified Zero-SGD/Zero-KV Multimodal Cognitive Fusion live over stdio
