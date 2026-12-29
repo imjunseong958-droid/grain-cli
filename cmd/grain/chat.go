@@ -420,6 +420,7 @@ func handleChat(client *rpc.Client, initialRoot string, pretty bool) error {
 			fmt.Fprintf(os.Stderr, "\n  %s\n", ui.bold("Slash Commands"))
 			fmt.Fprintln(os.Stderr, `    <any message>             Conversational routing (EN/KO) or research.plan
     /research <goal>          Run multi-round literature fetch + graind verification loop
+    /patch [--submit-pr]      Run 0020 isolated git worktree RSI patch + Lean/test gate + optional PR
     /papers <query>           Search free open journals (arXiv, OpenAlex, EPMC, S2)
     /gh <status|issues|prs|search-repos|search-code> [query]
                               Run allowlisted GitHub CLI tools
@@ -494,6 +495,45 @@ func handleChat(client *rpc.Client, initialRoot string, pretty bool) error {
 				_ = printRawJSON(raw, pretty)
 			} else {
 				renderPapersList(ui, rep)
+			}
+		case "/patch":
+			submitPR := strings.Contains(rest, "--submit-pr")
+			goal := strings.TrimSpace(strings.ReplaceAll(rest, "--submit-pr", ""))
+			if goal == "" {
+				goal = "optimize workspace kernels"
+			}
+			fmt.Fprintf(os.Stderr, "  %s Running 0020 isolated git worktree RSI patch pipeline...\n", ui.dim("●"))
+			res, err := runAutonomousWorktreePatch(client, goal, activeRoot, submitPR, false)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "  %s patch error: %v\n\n", ui.red("✗"), err)
+				continue
+			}
+			if rawJSON {
+				raw, _ := json.Marshal(res)
+				_ = printRawJSON(raw, pretty)
+				fmt.Fprintln(os.Stderr)
+			} else if !res.Proposal.CandidateFound {
+				fmt.Fprintf(os.Stderr, "  %s %s (scanned %d Rust files)\n\n",
+					ui.yellow("●"), res.Obstruction, res.Proposal.FilesScanned)
+			} else if !res.OK {
+				fmt.Fprintf(os.Stderr, "  %s Rolled back: %s\n\n", ui.red("✗"), res.Obstruction)
+			} else {
+				fmt.Fprintf(os.Stderr, "\n  %s %s  %s\n",
+					ui.green("✓"),
+					ui.bold("0020 Proof-Carrying RSI Patch Verified"),
+					ui.dim(fmt.Sprintf("(%s · %d -> %d muls · Lean=%v · glnTier0=%v)",
+						res.Proposal.FnName, res.Proposal.BeforeMuls, res.Proposal.AfterMuls,
+						res.Proposal.LeanVerified, res.Proposal.ExportKernelAccepted)),
+				)
+				fmt.Fprintf(os.Stderr, "  %s Branch: %s (committed=%v, tests=%v)\n",
+					ui.dim("├─"), ui.cyan(res.BranchName), res.Committed, res.TestsPassed)
+				if res.PRSubmitted {
+					fmt.Fprintf(os.Stderr, "  %s PR: %s\n", ui.dim("╰─"), ui.green(res.PRURL))
+				} else {
+					fmt.Fprintf(os.Stderr, "  %s Tip: pass %s to push & open a GitHub PR.\n",
+						ui.dim("╰─"), ui.cyan("/patch --submit-pr"))
+				}
+				fmt.Fprintln(os.Stderr)
 			}
 		case "/research":
 			if rest == "" {
