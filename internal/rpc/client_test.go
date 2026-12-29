@@ -178,7 +178,7 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("grain.verify_all", nil, &verify); err != nil {
 		t.Fatalf("grain.verify_all: %v", err)
 	}
-	if !verify.OK || verify.Passed != 51 || verify.Total != 51 {
+	if !verify.OK || verify.Passed != 57 || verify.Total != 57 {
 		t.Fatalf("grain.verify_all failed: %+v", verify)
 	}
 
@@ -210,7 +210,7 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("rsi.certify", map[string]any{"prev_passed": 32}, &rsiRes); err != nil {
 		t.Fatalf("rsi.certify: %v", err)
 	}
-	if !rsiRes.Promoted || rsiRes.CurrPassed != 51 || rsiRes.SGDSteps != 0 || rsiRes.KVCacheBytes != 0 || rsiRes.CertDigest == "" {
+	if !rsiRes.Promoted || rsiRes.CurrPassed != 57 || rsiRes.SGDSteps != 0 || rsiRes.KVCacheBytes != 0 || rsiRes.CertDigest == "" {
 		t.Fatalf("unexpected rsi.certify result: %+v", rsiRes)
 	}
 
@@ -302,6 +302,58 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	}
 	if !autoRes.OK || autoRes.SafetyViolationsBlocked != 5 {
 		t.Fatalf("unexpected rsi.autopoietic_cycle: %+v", autoRes)
+	}
+
+	// Wave 6 live E2E checks over stdio: Tropical/Lifting SIMD, E-Graph->Lean Prover, Schnorr WAN, SE(2)+DisCoCat, Zonotope+Cyclic
+	var w6Simd struct {
+		OK               bool `json:"ok"`
+		TropicalBitExact bool `json:"tropical_bit_exact"`
+	}
+	if err := client.Call("simd.tropical_scattering_bench", map[string]any{"num_protos": 64, "dim": 32, "queries": 64}, &w6Simd); err != nil {
+		t.Fatalf("simd.tropical_scattering_bench: %v", err)
+	}
+	if !w6Simd.OK || !w6Simd.TropicalBitExact {
+		t.Fatalf("unexpected simd.tropical_scattering_bench: %+v", w6Simd)
+	}
+
+	var w6Prover struct {
+		OK bool `json:"ok"`
+	}
+	if err := client.Call("prover.egraph_lean_bench", nil, &w6Prover); err != nil {
+		t.Fatalf("prover.egraph_lean_bench: %v", err)
+	}
+	if !w6Prover.OK {
+		t.Fatalf("unexpected prover.egraph_lean_bench: %+v", w6Prover)
+	}
+
+	var w6Wan struct {
+		OK bool `json:"ok"`
+	}
+	if err := client.Call("swarm.schnorr_wan_bench", nil, &w6Wan); err != nil {
+		t.Fatalf("swarm.schnorr_wan_bench: %v", err)
+	}
+	if !w6Wan.OK {
+		t.Fatalf("unexpected swarm.schnorr_wan_bench: %+v", w6Wan)
+	}
+
+	var w6Percept struct {
+		OK bool `json:"ok"`
+	}
+	if err := client.Call("percept.se2_discocat_bench", nil, &w6Percept); err != nil {
+		t.Fatalf("percept.se2_discocat_bench: %v", err)
+	}
+	if !w6Percept.OK {
+		t.Fatalf("unexpected percept.se2_discocat_bench: %+v", w6Percept)
+	}
+
+	var w6Causal struct {
+		OK bool `json:"ok"`
+	}
+	if err := client.Call("causal.zonotope_cyclic_bench", nil, &w6Causal); err != nil {
+		t.Fatalf("causal.zonotope_cyclic_bench: %v", err)
+	}
+	if !w6Causal.OK {
+		t.Fatalf("unexpected causal.zonotope_cyclic_bench: %+v", w6Causal)
 	}
 
 	// Unified Zero-SGD/Zero-KV Multimodal Cognitive Fusion live over stdio

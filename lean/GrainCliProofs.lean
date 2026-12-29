@@ -8,8 +8,8 @@ Lean packages.
 
 namespace GrainCliProofs
 
-def cliVersionSerial : String := "grain-cli-0009"
-def protocolVersion : String := "grain-rpc/0009"
+def cliVersionSerial : String := "grain-cli-0010"
+def protocolVersion : String := "grain-rpc/0010"
 
 def clampTreeDepth (d : Nat) : Nat :=
   if d < 1 then 1 else if d > 10 then 10 else d
@@ -146,5 +146,16 @@ theorem wave5_swarm_command_group_allowlist_exact :
     canPromoteRsi 45 51 0 0 = true ∧
     isValidCommandGroup "sgd_train" = false :=
   ⟨rfl, rfl, rfl⟩
+
+/-- **Theorem 13 (`wave6_command_groups_and_57_promotion_exact`)**:
+Wave 6 (`0010`) preserves zero-SGD monotone promotion `51 -> 57` across `prover`, `swe`, `swarm`,
+`compiler`, `percept`, and `causal` while continuing to reject SGD training (`axioms=[]`). -/
+theorem wave6_command_groups_and_57_promotion_exact :
+    isValidCommandGroup "prover" = true ∧
+    isValidCommandGroup "swe" = true ∧
+    isValidCommandGroup "swarm" = true ∧
+    canPromoteRsi 51 57 0 0 = true ∧
+    isValidCommandGroup "sgd_backprop" = false :=
+  ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 end GrainCliProofs

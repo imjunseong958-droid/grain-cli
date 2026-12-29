@@ -59,6 +59,7 @@ jobs:
           #print axioms GrainCliProofs.repl_and_cluster_command_groups_exact
           #print axioms GrainCliProofs.wave4_command_groups_allowlist_exact
           #print axioms GrainCliProofs.wave5_swarm_command_group_allowlist_exact
+          #print axioms GrainCliProofs.wave6_command_groups_and_57_promotion_exact
           EOF
           if grep -q "depends on axioms:" axioms.log; then
             echo "ERROR: non-empty axioms detected in GrainCliProofs"

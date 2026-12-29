@@ -303,31 +303,35 @@ func run(args []string) error {
 		params = map[string]any{"episode_masks": masks, "num_attrs": *attrs, "query_mask": *query}
 	case "causal":
 		if len(subArgs) == 0 {
-			return fmt.Errorf("usage: grain causal <plan|pomdp>")
+			return fmt.Errorf("usage: grain causal <plan|pomdp|zonotope-cyclic>")
 		}
 		switch subArgs[0] {
 		case "plan":
 			method = "causal.world_plan"
 		case "pomdp":
 			method = "causal.pomdp_plan"
+		case "zonotope-cyclic":
+			method = "causal.zonotope_cyclic_bench"
 		default:
 			return fmt.Errorf("unknown causal subcommand %q", subArgs[0])
 		}
 	case "percept":
 		if len(subArgs) == 0 {
-			return fmt.Errorf("usage: grain percept <bench|scattering>")
+			return fmt.Errorf("usage: grain percept <bench|scattering|se2-discocat>")
 		}
 		switch subArgs[0] {
 		case "bench":
 			method = "percept.benchmark"
 		case "scattering":
 			method = "percept.scattering_bench"
+		case "se2-discocat":
+			method = "percept.se2_discocat_bench"
 		default:
 			return fmt.Errorf("unknown percept subcommand %q", subArgs[0])
 		}
 	case "compiler":
 		if len(subArgs) == 0 {
-			return fmt.Errorf("usage: grain compiler <optimize-swap|simd-hotswap>")
+			return fmt.Errorf("usage: grain compiler <optimize-swap|simd-hotswap|tropical-scattering>")
 		}
 		switch subArgs[0] {
 		case "optimize-swap":
@@ -340,12 +344,22 @@ func run(args []string) error {
 			}
 			method = "compiler.simd_hotswap"
 			params = map[string]any{"elements": *elems}
+		case "tropical-scattering":
+			fs := flag.NewFlagSet("compiler tropical-scattering", flag.ContinueOnError)
+			protos := fs.Int("protos", 256, "tropical prototype count")
+			dim := fs.Int("dim", 64, "feature dimension")
+			queries := fs.Int("queries", 512, "query batch size")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			method = "simd.tropical_scattering_bench"
+			params = map[string]any{"num_protos": *protos, "dim": *dim, "queries": *queries}
 		default:
 			return fmt.Errorf("unknown compiler subcommand %q", subArgs[0])
 		}
 	case "swarm":
 		if len(subArgs) == 0 {
-			return fmt.Errorf("usage: grain swarm <status>")
+			return fmt.Errorf("usage: grain swarm <status|schnorr-wan>")
 		}
 		switch subArgs[0] {
 		case "status":
@@ -356,6 +370,8 @@ func run(args []string) error {
 			}
 			method = "swarm.status"
 			params = map[string]any{"quorum": *quorum}
+		case "schnorr-wan":
+			method = "swarm.schnorr_wan_bench"
 		default:
 			return fmt.Errorf("unknown swarm subcommand %q", subArgs[0])
 		}
@@ -405,11 +421,13 @@ func run(args []string) error {
 		}
 	case "swe":
 		if len(subArgs) == 0 {
-			return fmt.Errorf("usage: grain swe <localize|patch|multicrate>")
+			return fmt.Errorf("usage: grain swe <localize|patch|multicrate|polonius-13crate>")
 		}
 		switch subArgs[0] {
 		case "multicrate":
 			method = "swe.multicrate_repair"
+		case "polonius-13crate":
+			method = "swe.polonius_13crate_repair"
 		case "localize":
 			fs := flag.NewFlagSet("swe localize", flag.ContinueOnError)
 			root := fs.String("root", ".", "workspace directory")
@@ -723,16 +741,23 @@ func run(args []string) error {
 			return fmt.Errorf("unknown sym subcommand %q", subArgs[0])
 		}
 	case "prover":
-		if len(subArgs) == 0 || subArgs[0] != "verify" {
-			return fmt.Errorf("usage: grain prover verify --code '<lean4>'")
+		if len(subArgs) == 0 {
+			return fmt.Errorf("usage: grain prover <verify|egraph-lean>")
 		}
-		fs := flag.NewFlagSet("prover verify", flag.ContinueOnError)
-		code := fs.String("code", "theorem grain_ok : 2 + 2 = 4 := rfl", "Lean 4 snippet to verify")
-		if err := fs.Parse(subArgs[1:]); err != nil {
-			return err
+		switch subArgs[0] {
+		case "egraph-lean":
+			method = "prover.egraph_lean_bench"
+		case "verify":
+			fs := flag.NewFlagSet("prover verify", flag.ContinueOnError)
+			code := fs.String("code", "theorem grain_ok : 2 + 2 = 4 := rfl", "Lean 4 snippet to verify")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			method = "prover.verify_lean"
+			params = map[string]any{"code": *code}
+		default:
+			return fmt.Errorf("unknown prover subcommand %q", subArgs[0])
 		}
-		method = "prover.verify_lean"
-		params = map[string]any{"code": *code}
 	case "geo":
 		if len(subArgs) == 0 {
 			return fmt.Errorf("usage: grain geo <poincare|so3|chebyshev>")
