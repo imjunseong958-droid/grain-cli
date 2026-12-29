@@ -25,7 +25,9 @@ Commands:
   grain repl                                     Persistent-session interactive Zero-KV REPL
   grain agent step --goal "..." [--root .]       End-to-end zero-SGD/zero-KV cognitive step
   grain multimodal step [--text "..."] [--freq]  Unified Audio+Vision+Lang+TAP-LLB+Sheaf fusion
-  grain rsi <certify|auto|wake-sleep|persist|load|multi-gen>  Zero-SGD/Zero-KV RSI & persistent multi-gen
+  grain rsi <certify|self-rewrite>               Zero-SGD/Zero-KV proof-carrying RSI
+  grain core <retrieve-specialize|multimodal-specialize|rsi-self-rewrite|rsi-discover|artin-sos|retrieve-dir>
+  grain arxiv <fetch|verify> --query "..."       Zero-dep Go arXiv .tex fetcher -> graind Path-A verifier
   grain cluster <consensus|sheaf-merge>          8-node GF(257) RS(8,4) Byzantine consensus & Sheaf-Merge
   grain router solve --kind sequence --seq ...   Categorical Meta-Router + Tropical self-repair
   grain grounding exec --utterance "..."         Bilingual CYK Pregroup grounding + String Diagram
@@ -89,6 +91,9 @@ func run(args []string) error {
 	if cmd == "daemon" {
 		return handleDaemon(subArgs, *graindBin, sock)
 	}
+	if cmd == "arxiv" {
+		return handleArxiv(subArgs, sock, *tcpAddr, *graindBin, useSocket, *pretty)
+	}
 
 	if cmd == "version" {
 		fs := flag.NewFlagSet("version", flag.ContinueOnError)
@@ -113,7 +118,7 @@ func run(args []string) error {
 		return printRawJSON(raw, *pretty)
 	}
 
-	if !rpc.IsValidCommandGroup(cmd) {
+	if cmd != "core" && !rpc.IsValidCommandGroup(cmd) {
 		printUsage()
 		return fmt.Errorf("unknown command %q", cmd)
 	}
