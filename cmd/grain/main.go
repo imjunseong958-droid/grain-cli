@@ -164,7 +164,7 @@ func run(args []string) error {
 		params = map[string]any{"text": *text, "audio_freq_hz": *freq}
 	case "rsi":
 		if len(subArgs) == 0 {
-			return fmt.Errorf("usage: grain rsi <certify|auto|wake-sleep|persist|load|multi-gen>")
+			return fmt.Errorf("usage: grain rsi <certify|self-rewrite>")
 		}
 		switch subArgs[0] {
 		case "certify":
@@ -180,41 +180,56 @@ func run(args []string) error {
 			}
 			method = "rsi.certify"
 			params = p
-		case "auto":
-			method = "rsi.autonomous_cycle"
-		case "wake-sleep":
-			method = "rsi.wake_sleep"
-		case "persist":
-			fs := flag.NewFlagSet("rsi persist", flag.ContinueOnError)
-			root := fs.String("root", ".", "snapshot root directory")
-			path := fs.String("path", "cognitive_gen.json", "relative snapshot path")
+		case "self-rewrite":
+			fs := flag.NewFlagSet("rsi self-rewrite", flag.ContinueOnError)
+			root := fs.String("root", "", "optional workspace root")
 			if err := fs.Parse(subArgs[1:]); err != nil {
 				return err
 			}
-			method = "rsi.persist_snapshot"
-			params = map[string]any{"root": *root, "path": *path}
-		case "load":
-			fs := flag.NewFlagSet("rsi load", flag.ContinueOnError)
-			root := fs.String("root", ".", "snapshot root directory")
-			path := fs.String("path", "cognitive_gen.json", "relative snapshot path")
-			if err := fs.Parse(subArgs[1:]); err != nil {
-				return err
+			method = "core.rsi_self_rewrite"
+			if *root != "" {
+				params = map[string]any{"root": *root}
 			}
-			method = "rsi.load_snapshot"
-			params = map[string]any{"root": *root, "path": *path}
-		case "multi-gen":
-			fs := flag.NewFlagSet("rsi multi-gen", flag.ContinueOnError)
-			root := fs.String("root", os.TempDir(), "snapshot root directory")
-			path := fs.String("path", "grain_multigen.json", "relative snapshot path")
-			if err := fs.Parse(subArgs[1:]); err != nil {
-				return err
-			}
-			method = "rsi.multi_gen_cycle"
-			params = map[string]any{"root": *root, "path": *path}
-		case "autopoietic":
-			method = "rsi.autopoietic_cycle"
 		default:
-			return fmt.Errorf("unknown rsi subcommand %q", subArgs[0])
+			return fmt.Errorf("unknown rsi subcommand %q (want certify|self-rewrite)", subArgs[0])
+		}
+	case "core":
+		if len(subArgs) == 0 {
+			return fmt.Errorf("usage: grain core <retrieve-specialize|multimodal-specialize|rsi-self-rewrite|retrieve-dir>")
+		}
+		switch subArgs[0] {
+		case "retrieve-specialize":
+			method = "core.retrieve_specialize"
+		case "multimodal-specialize":
+			method = "core.multimodal_specialize"
+		case "rsi-self-rewrite":
+			fs := flag.NewFlagSet("core rsi-self-rewrite", flag.ContinueOnError)
+			root := fs.String("root", "", "optional workspace root")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			method = "core.rsi_self_rewrite"
+			if *root != "" {
+				params = map[string]any{"root": *root}
+			}
+		case "retrieve-dir":
+			fs := flag.NewFlagSet("core retrieve-dir", flag.ContinueOnError)
+			dir := fs.String("dir", ".", "external corpus directory")
+			target := fs.String("target", "", "target equation variable")
+			topicsStr := fs.String("topics", "", "comma-separated topic terms")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			var topics []string
+			for _, t := range strings.Split(*topicsStr, ",") {
+				if trimmed := strings.TrimSpace(t); trimmed != "" {
+					topics = append(topics, trimmed)
+				}
+			}
+			method = "core.retrieve_from_dir"
+			params = map[string]any{"dir": *dir, "target_var": *target, "topics": topics}
+		default:
+			return fmt.Errorf("unknown core subcommand %q", subArgs[0])
 		}
 	case "cluster":
 		if len(subArgs) == 0 {
@@ -496,23 +511,9 @@ func run(args []string) error {
 		}
 	case "swe":
 		if len(subArgs) == 0 {
-			return fmt.Errorf("usage: grain swe <localize|patch|multicrate|polonius-13crate|send-sync-30bug|grain-cog-40mut|grain-cog-50mut|grain-cog-60mut|grain-cog-70mut>")
+			return fmt.Errorf("usage: grain swe <localize|patch|loop>")
 		}
 		switch subArgs[0] {
-		case "multicrate":
-			method = "swe.multicrate_repair"
-		case "polonius-13crate":
-			method = "swe.polonius_13crate_repair"
-		case "send-sync-30bug":
-			method = "swe.send_sync_30bug_repair"
-		case "grain-cog-40mut":
-			method = "swe.grain_cog_40mut_repair"
-		case "grain-cog-50mut":
-			method = "swe.grain_cog_50_mutation_repair"
-		case "grain-cog-60mut":
-			method = "swe.grain_cog_60_mutation_repair"
-		case "grain-cog-70mut":
-			method = "swe.grain_cog_70_mutation_repair"
 		case "localize":
 			fs := flag.NewFlagSet("swe localize", flag.ContinueOnError)
 			root := fs.String("root", ".", "workspace directory")
@@ -594,61 +595,6 @@ func run(args []string) error {
 			method = "port.reset"
 		} else {
 			return fmt.Errorf("unknown port subcommand %q", subArgs[0])
-		}
-	case "fock":
-		if len(subArgs) == 0 {
-			return fmt.Errorf("usage: grain fock <write|query|stats|reset>")
-		}
-		switch subArgs[0] {
-		case "write":
-			fs := flag.NewFlagSet("fock write", flag.ContinueOnError)
-			key := fs.String("key", "", "memory key")
-			val := fs.String("value", "", "memory value")
-			tagsStr := fs.String("tags", "", "comma-separated tags")
-			if err := fs.Parse(subArgs[1:]); err != nil {
-				return err
-			}
-			var tags []string
-			for _, t := range strings.Split(*tagsStr, ",") {
-				if trimmed := strings.TrimSpace(t); trimmed != "" {
-					tags = append(tags, trimmed)
-				}
-			}
-			method = "fock.write"
-			params = map[string]any{"key": *key, "value": *val, "tags": tags}
-		case "query":
-			fs := flag.NewFlagSet("fock query", flag.ContinueOnError)
-			q := fs.String("q", "", "query text")
-			topK := fs.Int("top", 5, "top-k results")
-			if err := fs.Parse(subArgs[1:]); err != nil {
-				return err
-			}
-			method = "fock.query"
-			params = map[string]any{"query": *q, "top_k": *topK}
-		case "stats":
-			method = "fock.stats"
-		case "reset":
-			method = "fock.reset"
-		case "save":
-			fs := flag.NewFlagSet("fock save", flag.ContinueOnError)
-			root := fs.String("root", ".", "workspace directory")
-			relPath := fs.String("path", "fock_snapshot.json", "safe relative snapshot path")
-			if err := fs.Parse(subArgs[1:]); err != nil {
-				return err
-			}
-			method = "fock.save"
-			params = map[string]any{"root": *root, "rel_path": *relPath}
-		case "load":
-			fs := flag.NewFlagSet("fock load", flag.ContinueOnError)
-			root := fs.String("root", ".", "workspace directory")
-			relPath := fs.String("path", "fock_snapshot.json", "safe relative snapshot path")
-			if err := fs.Parse(subArgs[1:]); err != nil {
-				return err
-			}
-			method = "fock.load"
-			params = map[string]any{"root": *root, "rel_path": *relPath}
-		default:
-			return fmt.Errorf("unknown fock subcommand %q (want write|query|stats|reset|save|load)", subArgs[0])
 		}
 	case "site":
 		if len(subArgs) == 0 {

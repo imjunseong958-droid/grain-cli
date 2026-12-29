@@ -178,7 +178,7 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("grain.verify_all", nil, &verify); err != nil {
 		t.Fatalf("grain.verify_all: %v", err)
 	}
-	if !verify.OK || verify.Passed != 87 || verify.Total != 87 {
+	if !verify.OK || verify.Passed != 85 || verify.Total != 85 {
 		t.Fatalf("grain.verify_all failed: %+v", verify)
 	}
 
@@ -210,20 +210,21 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("rsi.certify", map[string]any{"prev_passed": 32}, &rsiRes); err != nil {
 		t.Fatalf("rsi.certify: %v", err)
 	}
-	if !rsiRes.Promoted || rsiRes.CurrPassed != 87 || rsiRes.SGDSteps != 0 || rsiRes.KVCacheBytes != 0 || rsiRes.CertDigest == "" {
+	if !rsiRes.Promoted || rsiRes.CurrPassed != 85 || rsiRes.SGDSteps != 0 || rsiRes.KVCacheBytes != 0 || rsiRes.CertDigest == "" {
 		t.Fatalf("unexpected rsi.certify result: %+v", rsiRes)
 	}
 
-	// Wave 3 & 4 live E2E checks over stdio: Wake-Sleep, Perceptual Benchmark, Byzantine Sheaf-Merge, PCWC Compiler
-	var wsRes struct {
+	// Core Path A retrieval-specializer & real self-modifying RSI E2E checks over stdio
+	var coreRet struct {
 		OK                     bool `json:"ok"`
-		StrictSelfAcceleration bool `json:"strict_self_acceleration"`
+		ExternalMemoryPromoted bool `json:"external_memory_promoted"`
+		PathAFormalSolved      int  `json:"path_a_formal_solved"`
 	}
-	if err := client.Call("rsi.wake_sleep", nil, &wsRes); err != nil {
-		t.Fatalf("rsi.wake_sleep: %v", err)
+	if err := client.Call("core.retrieve_specialize", nil, &coreRet); err != nil {
+		t.Fatalf("core.retrieve_specialize: %v", err)
 	}
-	if !wsRes.OK || !wsRes.StrictSelfAcceleration {
-		t.Fatalf("unexpected rsi.wake_sleep: %+v", wsRes)
+	if !coreRet.OK || coreRet.ExternalMemoryPromoted || coreRet.PathAFormalSolved != 4 {
+		t.Fatalf("unexpected core.retrieve_specialize: %+v", coreRet)
 	}
 
 	var pRes struct {
@@ -237,15 +238,15 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 		t.Fatalf("unexpected percept.benchmark: %+v", pRes)
 	}
 
-	var smRes struct {
-		OK         bool `json:"ok"`
-		ZeroPoison bool `json:"zero_poison"`
+	var coreMM struct {
+		OK                   bool `json:"ok"`
+		CrossModalConsistent bool `json:"cross_modal_consistent"`
 	}
-	if err := client.Call("cluster.sheaf_merge", map[string]any{"byzantine_nodes": []int{2, 6}}, &smRes); err != nil {
-		t.Fatalf("cluster.sheaf_merge: %v", err)
+	if err := client.Call("core.multimodal_specialize", nil, &coreMM); err != nil {
+		t.Fatalf("core.multimodal_specialize: %v", err)
 	}
-	if !smRes.OK || !smRes.ZeroPoison {
-		t.Fatalf("unexpected cluster.sheaf_merge: %+v", smRes)
+	if !coreMM.OK || !coreMM.CrossModalConsistent {
+		t.Fatalf("unexpected core.multimodal_specialize: %+v", coreMM)
 	}
 
 	var cmpRes struct {
@@ -293,15 +294,16 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 		t.Fatalf("unexpected causal.pomdp_plan: %+v", pomdpRes)
 	}
 
-	var autoRes struct {
-		OK                      bool `json:"ok"`
-		SafetyViolationsBlocked int  `json:"safety_violations_blocked"`
+	var realRsi struct {
+		OK                       bool `json:"ok"`
+		AdversarialPatchRejected bool `json:"adversarial_patch_rejected"`
+		AdversarialRolledBack    bool `json:"adversarial_rolled_back"`
 	}
-	if err := client.Call("rsi.autopoietic_cycle", nil, &autoRes); err != nil {
-		t.Fatalf("rsi.autopoietic_cycle: %v", err)
+	if err := client.Call("core.rsi_self_rewrite", nil, &realRsi); err != nil {
+		t.Fatalf("core.rsi_self_rewrite: %v", err)
 	}
-	if !autoRes.OK || autoRes.SafetyViolationsBlocked != 5 {
-		t.Fatalf("unexpected rsi.autopoietic_cycle: %+v", autoRes)
+	if !realRsi.OK || !realRsi.AdversarialPatchRejected || !realRsi.AdversarialRolledBack {
+		t.Fatalf("unexpected core.rsi_self_rewrite: %+v", realRsi)
 	}
 
 	// Wave 6 live E2E checks over stdio: Tropical/Lifting SIMD, E-Graph->Lean Prover, Schnorr WAN, SE(2)+DisCoCat, Zonotope+Cyclic
@@ -539,33 +541,5 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	}
 	if !simdRes.BitExact || simdRes.KVCacheBytes != 0 {
 		t.Fatalf("unexpected kernel.simd_bench: %+v", simdRes)
-	}
-
-	// Stateful zero-KV Fock retrieval roundtrip over stdio
-	var wRes struct {
-		KVCacheBytes uint64 `json:"kv_cache_bytes"`
-	}
-	if err := client.Call("fock.write", map[string]any{
-		"key":   "cli_e2e",
-		"value": "zero kv cache retrievalized memory",
-		"tags":  []string{"e2e"},
-	}, &wRes); err != nil {
-		t.Fatalf("fock.write: %v", err)
-	}
-	if wRes.KVCacheBytes != 0 {
-		t.Fatalf("expected kv_cache_bytes=0, got %d", wRes.KVCacheBytes)
-	}
-	var qRes struct {
-		KVCacheBytes uint64 `json:"kv_cache_bytes"`
-		Hits         []struct {
-			Key             string `json:"key"`
-			ByzantineIntact bool   `json:"byzantine_intact"`
-		} `json:"hits"`
-	}
-	if err := client.Call("fock.query", map[string]any{"query": "zero kv cache", "top_k": 1}, &qRes); err != nil {
-		t.Fatalf("fock.query: %v", err)
-	}
-	if qRes.KVCacheBytes != 0 || len(qRes.Hits) == 0 || qRes.Hits[0].Key != "cli_e2e" || !qRes.Hits[0].ByzantineIntact {
-		t.Fatalf("unexpected fock.query response: %+v", qRes)
 	}
 }
