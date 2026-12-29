@@ -28,7 +28,7 @@ func handleRepl(client *rpc.Client, pretty bool) error {
 			break
 		}
 		if line == "help" {
-			fmt.Fprintln(os.Stderr, "commands: version | health | verify | fock-stats | cluster | multimodal | rsi | rpc <method> [json] | exit")
+			fmt.Fprintln(os.Stderr, "commands: version | health | verify | core-retrieve | core-rsi | cluster | multimodal | rsi | rpc <method> [json] | exit")
 			continue
 		}
 		parts := strings.Fields(line)
@@ -41,8 +41,10 @@ func handleRepl(client *rpc.Client, pretty bool) error {
 			method = "grain.health"
 		case "verify":
 			method = "grain.verify_all"
-		case "fock-stats":
-			method = "fock.stats"
+		case "core-retrieve":
+			method = "core.retrieve_specialize"
+		case "core-rsi":
+			method = "core.rsi_self_rewrite"
 		case "cluster":
 			method = "cluster.consensus"
 			params = map[string]any{"msg": []int{17, 42, 108, 255}, "corrupt_indices": []int{1, 6}}
