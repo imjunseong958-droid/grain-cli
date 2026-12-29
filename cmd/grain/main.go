@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -72,12 +73,16 @@ func main() {
 func run(args []string) error {
 	global := flag.NewFlagSet("grain", flag.ContinueOnError)
 	global.SetOutput(os.Stderr)
+	global.Usage = printUsage
 	graindBin := global.String("graind", "", "path to graind binary")
 	socketPath := global.String("socket", "", "graind Unix socket path")
 	tcpAddr := global.String("tcp", "", "graind TCP address")
 	pretty := global.Bool("pretty", true, "pretty-print JSON output")
 
 	if err := global.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
 		return err
 	}
 	rest := global.Args()

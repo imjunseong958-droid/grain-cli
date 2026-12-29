@@ -40,11 +40,20 @@ func findGraindBinary(explicit string) (string, error) {
 		return p, nil
 	}
 	candidates := []string{
+		"./target/release/graind",
+		"./target/debug/graind",
 		"../grain-cog/target/release/graind",
 		"../grain-cog/target/debug/graind",
 		"../grain-ai/target/release/graind",
 		"../grain-ai/target/debug/graind",
 		"./graind",
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		candidates = append(candidates,
+			filepath.Join(home, "grain-cog", "target", "release", "graind"),
+			filepath.Join(home, "grain-cog", "target", "debug", "graind"),
+			filepath.Join(home, ".local", "bin", "graind"),
+		)
 	}
 	if exe, err := os.Executable(); err == nil {
 		dir := filepath.Dir(exe)
