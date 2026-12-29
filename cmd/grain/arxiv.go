@@ -34,6 +34,7 @@ type fetchedPaper struct {
 }
 
 type arxivFetchSummary struct {
+	OK             bool           `json:"ok"`
 	Query          string         `json:"query"`
 	OutDir         string         `json:"out_dir"`
 	PapersFound    int            `json:"papers_found"`
@@ -42,6 +43,93 @@ type arxivFetchSummary struct {
 	TotalBytes     int64          `json:"total_bytes"`
 	Papers         []fetchedPaper `json:"papers"`
 	ExternalMemory bool           `json:"external_memory_promoted"`
+}
+
+func normalizeArxivQuery(query string) string {
+	q := strings.TrimSpace(query)
+	if q == "" {
+		return "all:motzkin AND all:polynomial AND all:squares"
+	}
+	if !strings.Contains(q, ":") {
+		return "all:" + q
+	}
+	return q
+}
+
+func doArxivGET(httpClient *http.Client, targetURL string) (*http.Response, error) {
+	const maxAttempts = 3
+	backoff := 3 * time.Second
+	var lastErr error
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		req, err := http.NewRequest(http.MethodGet, targetURL, nil)
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("User-Agent", "grain-cli/0015 (zero-dep Go arXiv Path-A fetcher)")
+		resp, err := httpClient.Do(req)
+		if err != nil {
+			lastErr = err
+			if attempt+1 < maxAttempts {
+				time.Sleep(backoff)
+				backoff *= 2
+			}
+			continue
+		}
+		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
+			resp.Body.Close()
+			lastErr = fmt.Errorf("arxiv rate limited (status %d)", resp.StatusCode)
+			if attempt+1 < maxAttempts {
+				wait := backoff
+				if ra := strings.TrimSpace(resp.Header.Get("Retry-After")); ra != "" {
+					var secs int
+					if _, serr := fmt.Sscanf(ra, "%d", &secs); serr == nil && secs > 0 && secs <= 15 {
+						wait = time.Duration(secs) * time.Second
+					}
+				}
+				time.Sleep(wait)
+				backoff *= 2
+			}
+			continue
+		}
+		return resp, nil
+	}
+	return nil, lastErr
+}
+
+func listCachedTexFiles(pdir string) ([]string, int64) {
+	entries, err := os.ReadDir(pdir)
+	if err != nil {
+		return nil, 0
+	}
+	var files []string
+	var totalBytes int64
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(strings.ToLower(e.Name()), ".tex") {
+			continue
+		}
+		if info, err := e.Info(); err == nil {
+			files = append(files, e.Name())
+			totalBytes += info.Size()
+		}
+	}
+	return files, totalBytes
+}
+
+func dirHasCorpusFiles(dir string) bool {
+	found := false
+	_ = filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		ext := strings.ToLower(filepath.Ext(d.Name()))
+		switch ext {
+		case ".tex", ".html", ".htm", ".xml", ".jats", ".pdf", ".md", ".txt":
+			found = true
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return found
 }
 
 func fetchArxivCorpus(query string, maxResults int, outDir string) (*arxivFetchSummary, error) {
@@ -55,18 +143,14 @@ func fetchArxivCorpus(query string, maxResults int, outDir string) (*arxivFetchS
 		return nil, fmt.Errorf("mkdir %s: %w", outDir, err)
 	}
 
+	normQuery := normalizeArxivQuery(query)
 	httpClient := &http.Client{Timeout: 25 * time.Second}
 	apiURL := fmt.Sprintf(
 		"https://export.arxiv.org/api/query?search_query=%s&max_results=%d",
-		url.QueryEscape(query),
+		url.QueryEscape(normQuery),
 		maxResults,
 	)
-	req, err := http.NewRequest(http.MethodGet, apiURL, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", "grain-cli/0015 (zero-dep Go arXiv Path-A fetcher)")
-	resp, err := httpClient.Do(req)
+	resp, err := doArxivGET(httpClient, apiURL)
 	if err != nil {
 		return nil, fmt.Errorf("arxiv api query: %w", err)
 	}
@@ -84,7 +168,8 @@ func fetchArxivCorpus(query string, maxResults int, outDir string) (*arxivFetchS
 	}
 
 	summary := &arxivFetchSummary{
-		Query:          query,
+		OK:             true,
+		Query:          normQuery,
 		OutDir:         outDir,
 		PapersFound:    len(feed.Entries),
 		ExternalMemory: false,
@@ -98,15 +183,19 @@ func fetchArxivCorpus(query string, maxResults int, outDir string) (*arxivFetchS
 		safeID := strings.ReplaceAll(arxivID, "/", "_")
 
 		fp := fetchedPaper{ArxivID: arxivID, Title: title}
-		eprintURL := fmt.Sprintf("https://arxiv.org/e-print/%s", arxivID)
-		ereq, err := http.NewRequest(http.MethodGet, eprintURL, nil)
-		if err != nil {
-			fp.Status = "request_error"
+		pdir := filepath.Join(outDir, safeID)
+		if cached, cbytes := listCachedTexFiles(pdir); len(cached) > 0 {
+			fp.TexFiles = cached
+			fp.Status = "cached"
+			summary.PapersWithTex++
+			summary.TotalTexFiles += len(cached)
+			summary.TotalBytes += cbytes
 			summary.Papers = append(summary.Papers, fp)
 			continue
 		}
-		ereq.Header.Set("User-Agent", "grain-cli/0015 (zero-dep Go arXiv Path-A fetcher)")
-		eresp, err := httpClient.Do(ereq)
+
+		eprintURL := fmt.Sprintf("https://arxiv.org/e-print/%s", arxivID)
+		eresp, err := doArxivGET(httpClient, eprintURL)
 		if err != nil {
 			fp.Status = fmt.Sprintf("fetch_error: %v", err)
 			summary.Papers = append(summary.Papers, fp)
@@ -120,7 +209,6 @@ func fetchArxivCorpus(query string, maxResults int, outDir string) (*arxivFetchS
 			continue
 		}
 
-		pdir := filepath.Join(outDir, safeID)
 		_ = os.MkdirAll(pdir, 0o755)
 		extracted, bytesWritten := unpackTexFromBlob(blob, pdir, safeID)
 		if len(extracted) > 0 {
@@ -135,7 +223,7 @@ func fetchArxivCorpus(query string, maxResults int, outDir string) (*arxivFetchS
 		summary.Papers = append(summary.Papers, fp)
 
 		if idx+1 < len(feed.Entries) {
-			time.Sleep(1500 * time.Millisecond)
+			time.Sleep(3 * time.Second)
 		}
 	}
 
@@ -208,20 +296,27 @@ func unpackTarTex(raw []byte, pdir string) ([]string, int64) {
 
 func handleArxiv(subArgs []string, sock, tcpAddr, graindBin string, useSocket, pretty bool) error {
 	if len(subArgs) == 0 {
-		return fmt.Errorf("usage: grain arxiv <fetch|verify> --query '<q>' [--max 3] [--out <dir>]")
+		return fmt.Errorf("usage: grain arxiv <fetch|verify> --query '<q>' [--max 3] [--out|--dir <dir>] [--skip-fetch]")
 	}
 	sub := subArgs[0]
 	fs := flag.NewFlagSet("arxiv "+sub, flag.ContinueOnError)
 	query := fs.String("query", "all:motzkin AND all:polynomial AND all:squares", "arXiv API search query")
 	maxResults := fs.Int("max", 3, "max papers to fetch [1..20]")
-	outDir := fs.String("out", filepath.Join(os.TempDir(), "grain_arxiv_corpus"), "output directory for .tex files")
+	defaultOut := filepath.Join(os.TempDir(), "grain_arxiv_corpus")
+	outDir := fs.String("out", defaultOut, "output directory for .tex files")
+	dirAlias := fs.String("dir", "", "alias for --out (corpus directory)")
+	skipFetch := fs.Bool("skip-fetch", false, "skip arXiv network fetch and verify existing files in --out/--dir")
 	if err := fs.Parse(subArgs[1:]); err != nil {
 		return err
+	}
+	targetDir := *outDir
+	if strings.TrimSpace(*dirAlias) != "" {
+		targetDir = *dirAlias
 	}
 
 	switch sub {
 	case "fetch":
-		summary, err := fetchArxivCorpus(*query, *maxResults, *outDir)
+		summary, err := fetchArxivCorpus(*query, *maxResults, targetDir)
 		if err != nil {
 			return err
 		}
@@ -232,9 +327,31 @@ func handleArxiv(subArgs []string, sock, tcpAddr, graindBin string, useSocket, p
 		return printRawJSON(raw, pretty)
 
 	case "verify":
-		summary, err := fetchArxivCorpus(*query, *maxResults, *outDir)
-		if err != nil {
-			return err
+		var summary *arxivFetchSummary
+		var fetchWarning string
+		if !*skipFetch {
+			var err error
+			summary, err = fetchArxivCorpus(*query, *maxResults, targetDir)
+			if err != nil {
+				if dirHasCorpusFiles(targetDir) {
+					fetchWarning = err.Error()
+					summary = &arxivFetchSummary{
+						OK:             true,
+						Query:          normalizeArxivQuery(*query),
+						OutDir:         targetDir,
+						ExternalMemory: false,
+					}
+				} else {
+					return err
+				}
+			}
+		} else {
+			summary = &arxivFetchSummary{
+				OK:             true,
+				Query:          normalizeArxivQuery(*query),
+				OutDir:         targetDir,
+				ExternalMemory: false,
+			}
 		}
 		client, err := connect(sock, tcpAddr, graindBin, useSocket)
 		if err != nil {
@@ -242,19 +359,25 @@ func handleArxiv(subArgs []string, sock, tcpAddr, graindBin string, useSocket, p
 		}
 		defer client.Close()
 
-		auditRaw, err := client.CallRaw("core.audit_corpus_dir", map[string]any{"dir": *outDir})
+		auditRaw, err := client.CallRaw("core.audit_corpus_dir", map[string]any{"dir": targetDir})
 		if err != nil {
 			return err
 		}
-		verifyRaw, err := client.CallRaw("core.rsi_paper_verify", map[string]any{"dir": *outDir})
+		verifyRaw, err := client.CallRaw("core.rsi_paper_verify", map[string]any{"dir": targetDir})
 		if err != nil {
 			return err
 		}
 
 		combined := map[string]any{
-			"fetch":        summary,
-			"corpus_audit": json.RawMessage(auditRaw),
-			"paper_verify": json.RawMessage(verifyRaw),
+			"ok":                       true,
+			"dir":                      targetDir,
+			"fetch":                    summary,
+			"corpus_audit":             json.RawMessage(auditRaw),
+			"paper_verify":             json.RawMessage(verifyRaw),
+			"external_memory_promoted": false,
+		}
+		if fetchWarning != "" {
+			combined["fetch_warning"] = fetchWarning
 		}
 		raw, err := json.Marshal(combined)
 		if err != nil {

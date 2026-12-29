@@ -38,6 +38,7 @@ type PaperSearchReport struct {
 	SourceErrors           []string      `json:"source_errors,omitempty"`
 	OutDir                 string        `json:"out_dir,omitempty"`
 	FilesWritten           int           `json:"files_written,omitempty"`
+	FullTextFetched        int           `json:"full_text_fetched,omitempty"`
 	ExternalMemoryPromoted bool          `json:"external_memory_promoted"`
 }
 
@@ -436,6 +437,100 @@ func writePapersCorpus(report *PaperSearchReport, outDir string) (int, error) {
 	return written, nil
 }
 
+// detectFullTextExt classifies a downloaded open-access full-text payload into `.pdf`, `.xml`
+// (Europe PMC JATS), or `.html` (ar5iv HTML5 + MathML) for graind's `doc_ingest` extractors.
+func detectFullTextExt(oaURL, contentType string, body []byte) string {
+	ct := strings.ToLower(contentType)
+	lowerURL := strings.ToLower(oaURL)
+	if len(body) >= 4 && string(body[:4]) == "%PDF" {
+		return ".pdf"
+	}
+	if strings.Contains(ct, "application/pdf") || strings.HasSuffix(lowerURL, ".pdf") {
+		return ".pdf"
+	}
+	prefix := strings.ToLower(string(body[:min(len(body), 512)]))
+	if strings.Contains(lowerURL, "fulltextxml") ||
+		strings.Contains(ct, "application/xml") ||
+		strings.Contains(ct, "text/xml") ||
+		strings.Contains(prefix, "<article") ||
+		strings.Contains(prefix, "<jats:") {
+		return ".xml"
+	}
+	if strings.Contains(lowerURL, "ar5iv.labs.arxiv.org") ||
+		strings.Contains(ct, "text/html") ||
+		strings.Contains(ct, "application/xhtml") ||
+		strings.Contains(prefix, "<html") ||
+		strings.Contains(prefix, "<math") {
+		return ".html"
+	}
+	return ""
+}
+
+// fetchFullTextCorpus downloads full-text open-access documents (ar5iv MathML HTML, Europe PMC
+// JATS XML, and OpenAlex/S2 OA PDFs) into `outDir` so `graind`'s `doc_ingest` pipeline receives
+// real paper equations rather than abstracts alone.
+func fetchFullTextCorpus(report *PaperSearchReport, outDir string, maxDownloads int) int {
+	if report == nil || len(report.Papers) == 0 {
+		return 0
+	}
+	if maxDownloads <= 0 {
+		maxDownloads = 8
+	}
+	_ = os.MkdirAll(outDir, 0o755)
+	httpClient := &http.Client{Timeout: 15 * time.Second}
+	fetched := 0
+
+	for idx, p := range report.Papers {
+		if fetched >= maxDownloads {
+			break
+		}
+		oaURL := strings.TrimSpace(p.OAURL)
+		if oaURL == "" || (!strings.HasPrefix(oaURL, "http://") && !strings.HasPrefix(oaURL, "https://")) {
+			continue
+		}
+		base := fmt.Sprintf("%02d_%s_%s", idx+1, p.Source, sanitizePaperFilename(p.ID))
+		// Reuse already downloaded full-text file if cached in outDir
+		alreadyCached := false
+		for _, ext := range []string{".html", ".xml", ".pdf"} {
+			if _, err := os.Stat(filepath.Join(outDir, base+ext)); err == nil {
+				alreadyCached = true
+				fetched++
+				break
+			}
+		}
+		if alreadyCached {
+			continue
+		}
+
+		req, err := http.NewRequest(http.MethodGet, oaURL, nil)
+		if err != nil {
+			continue
+		}
+		req.Header.Set("User-Agent", rpc.CLIVersionSerial+" (zero-dep Go full-text doc_ingest fetcher)")
+		resp, err := httpClient.Do(req)
+		if err != nil {
+			continue
+		}
+		body, rerr := io.ReadAll(io.LimitReader(resp.Body, 6<<20))
+		ct := resp.Header.Get("Content-Type")
+		status := resp.StatusCode
+		resp.Body.Close()
+		if rerr != nil || status != http.StatusOK || len(body) == 0 {
+			continue
+		}
+		ext := detectFullTextExt(oaURL, ct, body)
+		if ext == "" {
+			continue
+		}
+		if err := os.WriteFile(filepath.Join(outDir, base+ext), body, 0o644); err == nil {
+			fetched++
+			report.FilesWritten++
+		}
+	}
+	report.FullTextFetched = fetched
+	return fetched
+}
+
 func handlePapers(subArgs []string, pretty bool) error {
 	if len(subArgs) == 0 {
 		return fmt.Errorf("usage: grain papers <search|fetch> --query \"...\" [--source all|arxiv|openalex|epmc|s2] [--max 5] [--out <dir>]")
@@ -471,6 +566,8 @@ func handlePapers(subArgs []string, pretty bool) error {
 		if _, err := writePapersCorpus(rep, *outDir); err != nil {
 			return err
 		}
+		// Fetch full-text ar5iv HTML/MathML, Europe PMC JATS XML, and OA PDFs for graind doc_ingest.
+		fetchFullTextCorpus(rep, *outDir, min(*maxRes*4, 12))
 		// If arXiv is included, also attempt .tex source fetch for formal Path-A equation extraction.
 		if *source == "all" || *source == "arxiv" {
 			_, _ = fetchArxivCorpus(*query, min(*maxRes, 3), filepath.Join(*outDir, "arxiv_tex"))
