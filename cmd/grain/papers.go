@@ -55,11 +55,11 @@ type arxivSearchFeed struct {
 
 type openAlexResponse struct {
 	Results []struct {
-		ID                    string         `json:"id"`
-		Title                 string         `json:"title"`
-		PublicationYear       int            `json:"publication_year"`
-		DOI                   string         `json:"doi"`
-		PrimaryLocation       struct {
+		ID              string `json:"id"`
+		Title           string `json:"title"`
+		PublicationYear int    `json:"publication_year"`
+		DOI             string `json:"doi"`
+		PrimaryLocation struct {
 			LandingPageURL string `json:"landing_page_url"`
 			PDFURL         string `json:"pdf_url"`
 		} `json:"primary_location"`
