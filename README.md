@@ -1,6 +1,6 @@
-# grain-cli (`grain-cli-0009`)
+# grain-cli (`grain-cli-0010`)
 
-**`grain-cli`** is the standalone zero-dependency Go CLI for [`grain-cog`](https://github.com/imjunseong958-droid/grain-cog) (`grain-cog-0009`), communicating with `graind` over NDJSON JSON-RPC 2.0 (`grain-rpc/0009`) via stdio, Unix domain sockets, or TCP.
+**`grain-cli`** is the standalone zero-dependency Go CLI for [`grain-cog`](https://github.com/imjunseong958-droid/grain-cog) (`grain-cog-0010`), communicating with `graind` over NDJSON JSON-RPC 2.0 (`grain-rpc/0010`) via stdio, Unix domain sockets, or TCP.
 
 ## Build, Run & Verify
 
@@ -39,7 +39,7 @@ go build -o ./bin/grain ./cmd/grain
 (cd lean && lake build GrainCliProofs && lake env lean --run ExportWitnesses.lean | diff -u golden_witnesses.json -)
 ```
 
-Releases and wire protocols follow 4-digit zero-padded serials (`grain-cli-0009`, `grain-rpc/0009`), matching `grain-cog`.
+Releases and wire protocols follow 4-digit zero-padded serials (`grain-cli-0010`, `grain-rpc/0010`), matching `grain-cog`.
 
 ## License
 
