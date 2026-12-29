@@ -195,7 +195,7 @@ func run(args []string) error {
 		}
 	case "core":
 		if len(subArgs) == 0 {
-			return fmt.Errorf("usage: grain core <retrieve-specialize|multimodal-specialize|rsi-self-rewrite|retrieve-dir>")
+			return fmt.Errorf("usage: grain core <retrieve-specialize|multimodal-specialize|rsi-self-rewrite|rsi-discover|artin-sos|retrieve-dir>")
 		}
 		switch subArgs[0] {
 		case "retrieve-specialize":
@@ -209,6 +209,26 @@ func run(args []string) error {
 				return err
 			}
 			method = "core.rsi_self_rewrite"
+			if *root != "" {
+				params = map[string]any{"root": *root}
+			}
+		case "rsi-discover":
+			fs := flag.NewFlagSet("core rsi-discover", flag.ContinueOnError)
+			root := fs.String("root", "", "optional workspace root")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			method = "core.rsi_discover_and_apply"
+			if *root != "" {
+				params = map[string]any{"root": *root}
+			}
+		case "artin-sos":
+			fs := flag.NewFlagSet("core artin-sos", flag.ContinueOnError)
+			root := fs.String("root", "", "optional workspace root")
+			if err := fs.Parse(subArgs[1:]); err != nil {
+				return err
+			}
+			method = "core.rsi_artin_sos"
 			if *root != "" {
 				params = map[string]any{"root": *root}
 			}
