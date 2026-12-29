@@ -178,7 +178,7 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("grain.verify_all", nil, &verify); err != nil {
 		t.Fatalf("grain.verify_all: %v", err)
 	}
-	if !verify.OK || verify.Passed != 81 || verify.Total != 81 {
+	if !verify.OK || verify.Passed != 87 || verify.Total != 87 {
 		t.Fatalf("grain.verify_all failed: %+v", verify)
 	}
 
@@ -210,7 +210,7 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("rsi.certify", map[string]any{"prev_passed": 32}, &rsiRes); err != nil {
 		t.Fatalf("rsi.certify: %v", err)
 	}
-	if !rsiRes.Promoted || rsiRes.CurrPassed != 81 || rsiRes.SGDSteps != 0 || rsiRes.KVCacheBytes != 0 || rsiRes.CertDigest == "" {
+	if !rsiRes.Promoted || rsiRes.CurrPassed != 87 || rsiRes.SGDSteps != 0 || rsiRes.KVCacheBytes != 0 || rsiRes.CertDigest == "" {
 		t.Fatalf("unexpected rsi.certify result: %+v", rsiRes)
 	}
 
@@ -470,6 +470,35 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	}
 	if !w10Causal.OK {
 		t.Fatalf("unexpected causal.cbf_clf_6d_taylor_jet_bench: %+v", w10Causal)
+	}
+
+	// Wave 11 (0015) live E2E checks over stdio: Winograd+Batch 2D-NTT SIMD, 4-Frame 3D+STL, 6D Obstacle Active-Set Multi-CBF
+	var w11Simd struct {
+		OK bool `json:"ok"`
+	}
+	if err := client.Call("simd.winograd_batch_2d_ntt_bench", map[string]any{"winograd_batch": 8, "winograd_dim": 32, "ntt_batch": 2, "ntt_dim": 16}, &w11Simd); err != nil {
+		t.Fatalf("simd.winograd_batch_2d_ntt_bench: %v", err)
+	}
+	if !w11Simd.OK {
+		t.Fatalf("unexpected simd.winograd_batch_2d_ntt_bench: %+v", w11Simd)
+	}
+	var w11Percept struct {
+		OK bool `json:"ok"`
+	}
+	if err := client.Call("percept.four_frame_3d_tracking_stl_bench", nil, &w11Percept); err != nil {
+		t.Fatalf("percept.four_frame_3d_tracking_stl_bench: %v", err)
+	}
+	if !w11Percept.OK {
+		t.Fatalf("unexpected percept.four_frame_3d_tracking_stl_bench: %+v", w11Percept)
+	}
+	var w11Causal struct {
+		OK bool `json:"ok"`
+	}
+	if err := client.Call("causal.obstacle_active_set_multi_cbf_bench", nil, &w11Causal); err != nil {
+		t.Fatalf("causal.obstacle_active_set_multi_cbf_bench: %v", err)
+	}
+	if !w11Causal.OK {
+		t.Fatalf("unexpected causal.obstacle_active_set_multi_cbf_bench: %+v", w11Causal)
 	}
 
 	// Unified Zero-SGD/Zero-KV Multimodal Cognitive Fusion live over stdio
