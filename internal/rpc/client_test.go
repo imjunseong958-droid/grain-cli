@@ -178,7 +178,7 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("grain.verify_all", nil, &verify); err != nil {
 		t.Fatalf("grain.verify_all: %v", err)
 	}
-	if !verify.OK || verify.Passed != 75 || verify.Total != 75 {
+	if !verify.OK || verify.Passed != 81 || verify.Total != 81 {
 		t.Fatalf("grain.verify_all failed: %+v", verify)
 	}
 
@@ -210,7 +210,7 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("rsi.certify", map[string]any{"prev_passed": 32}, &rsiRes); err != nil {
 		t.Fatalf("rsi.certify: %v", err)
 	}
-	if !rsiRes.Promoted || rsiRes.CurrPassed != 75 || rsiRes.SGDSteps != 0 || rsiRes.KVCacheBytes != 0 || rsiRes.CertDigest == "" {
+	if !rsiRes.Promoted || rsiRes.CurrPassed != 81 || rsiRes.SGDSteps != 0 || rsiRes.KVCacheBytes != 0 || rsiRes.CertDigest == "" {
 		t.Fatalf("unexpected rsi.certify result: %+v", rsiRes)
 	}
 
@@ -441,6 +441,35 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	}
 	if !w9Causal.OK {
 		t.Fatalf("unexpected causal.cbf_4d_taylor_jet_bench: %+v", w9Causal)
+	}
+
+	// Wave 10 (0014) live E2E checks over stdio: 4-Layer 2D RNSxNTT SIMD, 4-Obj 3D+MTL, 6D CBF-CLF Taylor-Jet
+	var w10Simd struct {
+		OK bool `json:"ok"`
+	}
+	if err := client.Call("simd.4layer_2d_rns_ntt_bench", map[string]any{"batch_images": 8, "image_dim": 32, "conv_ntt_dim": 16}, &w10Simd); err != nil {
+		t.Fatalf("simd.4layer_2d_rns_ntt_bench: %v", err)
+	}
+	if !w10Simd.OK {
+		t.Fatalf("unexpected simd.4layer_2d_rns_ntt_bench: %+v", w10Simd)
+	}
+	var w10Percept struct {
+		OK bool `json:"ok"`
+	}
+	if err := client.Call("percept.four_obj_occluded_mtl_bench", nil, &w10Percept); err != nil {
+		t.Fatalf("percept.four_obj_occluded_mtl_bench: %v", err)
+	}
+	if !w10Percept.OK {
+		t.Fatalf("unexpected percept.four_obj_occluded_mtl_bench: %+v", w10Percept)
+	}
+	var w10Causal struct {
+		OK bool `json:"ok"`
+	}
+	if err := client.Call("causal.cbf_clf_6d_taylor_jet_bench", nil, &w10Causal); err != nil {
+		t.Fatalf("causal.cbf_clf_6d_taylor_jet_bench: %v", err)
+	}
+	if !w10Causal.OK {
+		t.Fatalf("unexpected causal.cbf_clf_6d_taylor_jet_bench: %+v", w10Causal)
 	}
 
 	// Unified Zero-SGD/Zero-KV Multimodal Cognitive Fusion live over stdio
