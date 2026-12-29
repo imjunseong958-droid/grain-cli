@@ -503,7 +503,7 @@ func handleChat(client *rpc.Client, initialRoot string, pretty bool) error {
 				goal = "optimize workspace kernels"
 			}
 			fmt.Fprintf(os.Stderr, "  %s Running 0020 isolated git worktree RSI patch pipeline...\n", ui.dim("●"))
-			res, err := runAutonomousWorktreePatch(client, goal, activeRoot, submitPR, false)
+			res, err := runAutonomousWorktreePatch(client, goal, activeRoot, submitPR, false, 5, filepath.Join(os.TempDir(), "grain_rsi_obstructions.json"))
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "  %s patch error: %v\n\n", ui.red("✗"), err)
 				continue

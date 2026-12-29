@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -76,6 +77,8 @@ func runAutonomousResearch(
 		if err == nil && rep != nil {
 			papersFound = rep.TotalFound
 			_, _ = writePapersCorpus(rep, roundDir)
+			// Fetch full-text ar5iv MathML HTML, Europe PMC JATS XML, and OA PDFs for graind doc_ingest
+			fetchFullTextCorpus(rep, roundDir, min(maxPapers*3, 8))
 			if source == "all" || source == "arxiv" {
 				_, _ = fetchArxivCorpus(currentQuery, min(maxPapers, 2), filepath.Join(roundDir, "arxiv_tex"))
 			}
@@ -138,6 +141,8 @@ func handleResearch(subArgs []string, sock, tcpAddr, graindBin string, useSocket
 	outDir := fs.String("out", "/tmp/grain_research_session", "corpus output directory")
 	submitPR := fs.Bool("submit-pr", false, "push verified worktree branch and open GitHub PR (0020)")
 	keepWT := fs.Bool("keep-worktree", false, "keep isolated git worktree directory after run")
+	maxAttempts := fs.Int("max-attempts", 5, "max patch candidates to attempt before stopping (0020)")
+	obstructionMem := fs.String("obstruction-memory", filepath.Join(os.TempDir(), "grain_rsi_obstructions.json"), "path to Obstruction Memory blacklist file (0020)")
 	if err := fs.Parse(subArgs[1:]); err != nil {
 		return err
 	}
@@ -179,7 +184,7 @@ func handleResearch(subArgs []string, sock, tcpAddr, graindBin string, useSocket
 		}
 		return printRawJSON(raw, pretty)
 	case "patch":
-		res, err := runAutonomousWorktreePatch(c, *goal, *root, *submitPR, *keepWT)
+		res, err := runAutonomousWorktreePatch(c, *goal, *root, *submitPR, *keepWT, *maxAttempts, *obstructionMem)
 		if err != nil {
 			return err
 		}
