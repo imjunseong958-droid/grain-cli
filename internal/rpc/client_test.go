@@ -178,7 +178,7 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("grain.verify_all", nil, &verify); err != nil {
 		t.Fatalf("grain.verify_all: %v", err)
 	}
-	if !verify.OK || verify.Passed != 85 || verify.Total != 85 {
+	if !verify.OK || verify.Passed != 87 || verify.Total != 87 {
 		t.Fatalf("grain.verify_all failed: %+v", verify)
 	}
 
@@ -210,7 +210,7 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	if err := client.Call("rsi.certify", map[string]any{"prev_passed": 32}, &rsiRes); err != nil {
 		t.Fatalf("rsi.certify: %v", err)
 	}
-	if !rsiRes.Promoted || rsiRes.CurrPassed != 85 || rsiRes.SGDSteps != 0 || rsiRes.KVCacheBytes != 0 || rsiRes.CertDigest == "" {
+	if !rsiRes.Promoted || rsiRes.CurrPassed != 87 || rsiRes.SGDSteps != 0 || rsiRes.KVCacheBytes != 0 || rsiRes.CertDigest == "" {
 		t.Fatalf("unexpected rsi.certify result: %+v", rsiRes)
 	}
 
@@ -304,6 +304,30 @@ func TestLiveIntegrationWithSiblingGraindIfPresent(t *testing.T) {
 	}
 	if !realRsi.OK || !realRsi.AdversarialPatchRejected || !realRsi.AdversarialRolledBack {
 		t.Fatalf("unexpected core.rsi_self_rewrite: %+v", realRsi)
+	}
+
+	var multiRsi struct {
+		OK                bool `json:"ok"`
+		KernelsDiscovered int  `json:"kernels_discovered"`
+		KernelsProved     int  `json:"kernels_proved"`
+	}
+	if err := client.Call("core.rsi_discover_and_apply", nil, &multiRsi); err != nil {
+		t.Fatalf("core.rsi_discover_and_apply: %v", err)
+	}
+	if !multiRsi.OK || multiRsi.KernelsDiscovered < 3 || multiRsi.KernelsProved != multiRsi.KernelsDiscovered {
+		t.Fatalf("unexpected core.rsi_discover_and_apply: %+v", multiRsi)
+	}
+
+	var artinRsi struct {
+		OK                        bool `json:"ok"`
+		MotzkinArtinSosExact      bool `json:"motzkin_artin_sos_exact"`
+		AdversarialNonposRejected bool `json:"adversarial_nonpos_rejected"`
+	}
+	if err := client.Call("core.rsi_artin_sos", nil, &artinRsi); err != nil {
+		t.Fatalf("core.rsi_artin_sos: %v", err)
+	}
+	if !artinRsi.OK || !artinRsi.MotzkinArtinSosExact || !artinRsi.AdversarialNonposRejected {
+		t.Fatalf("unexpected core.rsi_artin_sos: %+v", artinRsi)
 	}
 
 	// Wave 6 live E2E checks over stdio: Tropical/Lifting SIMD, E-Graph->Lean Prover, Schnorr WAN, SE(2)+DisCoCat, Zonotope+Cyclic
