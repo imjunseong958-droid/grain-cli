@@ -174,3 +174,19 @@ func (c *Client) ChatReset() error {
 	_, err := c.CallRaw("chat.reset", nil)
 	return err
 }
+
+func (c *Client) SearchIngest(id, text string) (json.RawMessage, error) {
+	return c.CallRaw("search.ingest", map[string]string{"id": id, "text": text})
+}
+
+func (c *Client) SearchQuery(query string) (json.RawMessage, error) {
+	return c.CallRaw("search.query", map[string]any{"query": query, "max_hits": 4})
+}
+
+func (c *Client) ModelSetMode(mode string) (json.RawMessage, error) {
+	return c.CallRaw("model.set_mode", map[string]string{"mode": mode})
+}
+
+func (c *Client) ModelPruneMlp(keepRatio float64) (json.RawMessage, error) {
+	return c.CallRaw("model.prune_mlp", map[string]float64{"keep_ratio": keepRatio})
+}
