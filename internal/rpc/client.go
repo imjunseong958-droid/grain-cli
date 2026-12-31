@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	VersionSerial   = "grain-cli-0017"
+	VersionSerial   = "grain-cli-0018"
 	ProtocolVersion = "grain-rpc/0017"
 )
 
@@ -21,9 +21,19 @@ type Message struct {
 	Content string `json:"content"`
 }
 
+type Dynamics struct {
+	PatchCount    int     `json:"patch_count"`
+	RetrievalHits int     `json:"retrieval_hits"`
+	MeanEntropy   float64 `json:"mean_entropy"`
+	MaxNormSq     float64 `json:"max_norm_sq"`
+	H1Obstruction float64 `json:"h1_obstruction"`
+}
+
 type ChatSendResult struct {
-	Reply      Message `json:"reply"`
-	HistoryLen int     `json:"history_len"`
+	Reply        Message   `json:"reply"`
+	HistoryLen   int       `json:"history_len"`
+	KvCacheBytes int       `json:"kv_cache_bytes"`
+	Dynamics     *Dynamics `json:"dynamics,omitempty"`
 }
 
 type ChatHistoryResult struct {
@@ -189,4 +199,44 @@ func (c *Client) ModelSetMode(mode string) (json.RawMessage, error) {
 
 func (c *Client) ModelPruneMlp(keepRatio float64) (json.RawMessage, error) {
 	return c.CallRaw("model.prune_mlp", map[string]float64{"keep_ratio": keepRatio})
+}
+
+func (c *Client) ModelInfo() (json.RawMessage, error) {
+	return c.CallRaw("model.info", nil)
+}
+
+func (c *Client) MetalStatus() (json.RawMessage, error) {
+	return c.CallRaw("metal.status", nil)
+}
+
+func (c *Client) MetalInferQ4(nTokens int) (json.RawMessage, error) {
+	return c.CallRaw("metal.infer_q4", map[string]int{"n_tokens": nTokens})
+}
+
+func (c *Client) MetalQuery1P(nQueries int) (json.RawMessage, error) {
+	return c.CallRaw("metal.query_1p", map[string]int{"n_queries": nQueries})
+}
+
+func (c *Client) EgraphProve(maxNodes int) (json.RawMessage, error) {
+	return c.CallRaw("egraph.prove", map[string]int{"max_nodes": maxNodes})
+}
+
+func (c *Client) PremiseSelect(goal string, topK int) (json.RawMessage, error) {
+	return c.CallRaw("premise.select", map[string]any{"goal": goal, "top_k": topK})
+}
+
+func (c *Client) MultiHopReason(hops int) (json.RawMessage, error) {
+	return c.CallRaw("multihop.reason", map[string]int{"hops": hops})
+}
+
+func (c *Client) CocycleVerify(rank int) (json.RawMessage, error) {
+	return c.CallRaw("cocycle.verify", map[string]int{"rank": rank})
+}
+
+func (c *Client) VideoGenerateFrame(width, height int) (json.RawMessage, error) {
+	return c.CallRaw("video.generate_frame", map[string]int{"width": width, "height": height})
+}
+
+func (c *Client) AudioSynthesize(sampleRate, nSamples int) (json.RawMessage, error) {
+	return c.CallRaw("audio.synthesize", map[string]int{"sample_rate": sampleRate, "n_samples": nSamples})
 }

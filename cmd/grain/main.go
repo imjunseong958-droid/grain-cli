@@ -15,6 +15,9 @@ func printUsage() {
 	fmt.Println("Commands:")
 	fmt.Println("  (default)             Interactive chat session")
 	fmt.Println("  chat <message>        Send a single message")
+	fmt.Println("  metal [n_tokens]      Run live Apple Silicon Metal Q4 benchmark")
+	fmt.Println("  1p [n_queries]        Run live 1.07P GPU atlas query benchmark")
+	fmt.Println("  prove                 Run E-Graph algebraic proof synthesis")
 	fmt.Println("  version               Print CLI version")
 	fmt.Println("  health                Query graind health")
 	fmt.Println("  daemon <start|stop|status>")
@@ -91,6 +94,45 @@ func main() {
 			fmt.Fprintf(os.Stderr, "format error: %v\n", err)
 			os.Exit(1)
 		}
+	case "metal":
+		client, err := connect(socketPath, tcpAddr, graindBin, useSocket)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "connect error: %v\n", err)
+			os.Exit(1)
+		}
+		defer client.Close()
+		raw, err := client.MetalInferQ4(100)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "metal error: %v\n", err)
+			os.Exit(1)
+		}
+		_ = printRawJSON(raw, true)
+	case "1p":
+		client, err := connect(socketPath, tcpAddr, graindBin, useSocket)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "connect error: %v\n", err)
+			os.Exit(1)
+		}
+		defer client.Close()
+		raw, err := client.MetalQuery1P(1000)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "1p error: %v\n", err)
+			os.Exit(1)
+		}
+		_ = printRawJSON(raw, true)
+	case "prove":
+		client, err := connect(socketPath, tcpAddr, graindBin, useSocket)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "connect error: %v\n", err)
+			os.Exit(1)
+		}
+		defer client.Close()
+		raw, err := client.EgraphProve(2048)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "prove error: %v\n", err)
+			os.Exit(1)
+		}
+		_ = printRawJSON(raw, true)
 	case "chat":
 		client, err := connect(socketPath, tcpAddr, graindBin, useSocket)
 		if err != nil {
