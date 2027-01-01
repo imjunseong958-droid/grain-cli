@@ -7,12 +7,13 @@ import (
 	"io"
 	"net"
 	"os/exec"
+	"strings"
 	"sync"
 	"sync/atomic"
 )
 
 const (
-	VersionSerial   = "grain-cli-0018"
+	VersionSerial   = "grain-cli-0019"
 	ProtocolVersion = "grain-rpc/0017"
 )
 
@@ -54,7 +55,9 @@ type rpcError struct {
 
 type response struct {
 	JSONRPC string          `json:"jsonrpc"`
-	ID      uint64          `json:"id"`
+	ID      uint64          `json:"id,omitempty"`
+	Method  string          `json:"method,omitempty"`
+	Params  json.RawMessage `json:"params,omitempty"`
 	Result  json.RawMessage `json:"result,omitempty"`
 	Error   *rpcError       `json:"error,omitempty"`
 }
@@ -168,6 +171,59 @@ func (c *Client) ChatSend(message string) (ChatSendResult, error) {
 	return res, nil
 }
 
+// ChatStream sends a message via `chat.stream`, invoking onDelta for each streamed
+// token/chunk notification before returning the final ChatSendResult. Falls back to
+// `chat.send` automatically if the connected daemon does not implement `chat.stream`.
+func (c *Client) ChatStream(message string, onDelta func(string)) (ChatSendResult, error) {
+	c.mu.Lock()
+	id := c.nextID.Add(1)
+	if err := c.encoder.Encode(request{
+		JSONRPC: "2.0",
+		ID:      id,
+		Method:  "chat.stream",
+		Params:  map[string]string{"message": message},
+	}); err != nil {
+		c.mu.Unlock()
+		return ChatSendResult{}, fmt.Errorf("encode chat.stream: %w", err)
+	}
+
+	for {
+		line, err := c.reader.ReadBytes('\n')
+		if err != nil {
+			c.mu.Unlock()
+			return ChatSendResult{}, fmt.Errorf("read chat.stream: %w", err)
+		}
+		var resp response
+		if err := json.Unmarshal(line, &resp); err != nil {
+			c.mu.Unlock()
+			return ChatSendResult{}, fmt.Errorf("decode chat.stream: %w", err)
+		}
+		if resp.Method == "chat.delta" && len(resp.Params) > 0 {
+			var p struct {
+				Delta string `json:"delta"`
+			}
+			if json.Unmarshal(resp.Params, &p) == nil && p.Delta != "" && onDelta != nil {
+				onDelta(p.Delta)
+			}
+			continue
+		}
+		if resp.Error != nil {
+			c.mu.Unlock()
+			// Method not found (-32601) -> graceful fallback to chat.send
+			if resp.Error.Code == -32601 || strings.Contains(resp.Error.Message, "unknown method") {
+				return c.ChatSend(message)
+			}
+			return ChatSendResult{}, fmt.Errorf("rpc error %d: %s", resp.Error.Code, resp.Error.Message)
+		}
+		c.mu.Unlock()
+		var res ChatSendResult
+		if err := json.Unmarshal(resp.Result, &res); err != nil {
+			return ChatSendResult{}, err
+		}
+		return res, nil
+	}
+}
+
 func (c *Client) ChatHistory() (ChatHistoryResult, error) {
 	raw, err := c.CallRaw("chat.history", nil)
 	if err != nil {
@@ -193,50 +249,6 @@ func (c *Client) SearchQuery(query string) (json.RawMessage, error) {
 	return c.CallRaw("search.query", map[string]any{"query": query, "max_hits": 4})
 }
 
-func (c *Client) ModelSetMode(mode string) (json.RawMessage, error) {
-	return c.CallRaw("model.set_mode", map[string]string{"mode": mode})
-}
-
-func (c *Client) ModelPruneMlp(keepRatio float64) (json.RawMessage, error) {
-	return c.CallRaw("model.prune_mlp", map[string]float64{"keep_ratio": keepRatio})
-}
-
 func (c *Client) ModelInfo() (json.RawMessage, error) {
 	return c.CallRaw("model.info", nil)
-}
-
-func (c *Client) MetalStatus() (json.RawMessage, error) {
-	return c.CallRaw("metal.status", nil)
-}
-
-func (c *Client) MetalInferQ4(nTokens int) (json.RawMessage, error) {
-	return c.CallRaw("metal.infer_q4", map[string]int{"n_tokens": nTokens})
-}
-
-func (c *Client) MetalQuery1P(nQueries int) (json.RawMessage, error) {
-	return c.CallRaw("metal.query_1p", map[string]int{"n_queries": nQueries})
-}
-
-func (c *Client) EgraphProve(maxNodes int) (json.RawMessage, error) {
-	return c.CallRaw("egraph.prove", map[string]int{"max_nodes": maxNodes})
-}
-
-func (c *Client) PremiseSelect(goal string, topK int) (json.RawMessage, error) {
-	return c.CallRaw("premise.select", map[string]any{"goal": goal, "top_k": topK})
-}
-
-func (c *Client) MultiHopReason(hops int) (json.RawMessage, error) {
-	return c.CallRaw("multihop.reason", map[string]int{"hops": hops})
-}
-
-func (c *Client) CocycleVerify(rank int) (json.RawMessage, error) {
-	return c.CallRaw("cocycle.verify", map[string]int{"rank": rank})
-}
-
-func (c *Client) VideoGenerateFrame(width, height int) (json.RawMessage, error) {
-	return c.CallRaw("video.generate_frame", map[string]int{"width": width, "height": height})
-}
-
-func (c *Client) AudioSynthesize(sampleRate, nSamples int) (json.RawMessage, error) {
-	return c.CallRaw("audio.synthesize", map[string]int{"sample_rate": sampleRate, "n_samples": nSamples})
 }
