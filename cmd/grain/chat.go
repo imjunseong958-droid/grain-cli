@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/imjunseong958-droid/grain-cli/internal/rpc"
@@ -14,17 +16,52 @@ import (
 
 type ansiTheme struct {
 	enabled bool
+	width   int
 }
 
 func detectTheme() ansiTheme {
+	w := detectTermWidth()
 	if os.Getenv("NO_COLOR") != "" {
-		return ansiTheme{enabled: false}
+		return ansiTheme{enabled: false, width: w}
 	}
 	fi, err := os.Stdout.Stat()
 	if err != nil {
-		return ansiTheme{enabled: false}
+		return ansiTheme{enabled: false, width: w}
 	}
-	return ansiTheme{enabled: (fi.Mode() & os.ModeCharDevice) != 0}
+	return ansiTheme{enabled: (fi.Mode() & os.ModeCharDevice) != 0, width: w}
+}
+
+func detectTermWidth() int {
+	if cols := os.Getenv("COLUMNS"); cols != "" {
+		if v, err := strconv.Atoi(cols); err == nil && v >= 50 {
+			return v
+		}
+	}
+	cmd := exec.Command("stty", "size")
+	if tty, err := os.Open("/dev/tty"); err == nil {
+		defer tty.Close()
+		cmd.Stdin = tty
+		if out, err := cmd.Output(); err == nil {
+			parts := strings.Fields(string(out))
+			if len(parts) == 2 {
+				if v, err := strconv.Atoi(parts[1]); err == nil && v >= 50 {
+					return v
+				}
+			}
+		}
+	}
+	return 84
+}
+
+func (t ansiTheme) boxWidth() int {
+	w := t.width - 2
+	if w > 92 {
+		w = 92
+	}
+	if w < 52 {
+		w = 52
+	}
+	return w
 }
 
 func (t ansiTheme) wrap(code, s string) string {
@@ -34,18 +71,68 @@ func (t ansiTheme) wrap(code, s string) string {
 	return "\x1b[" + code + "m" + s + "\x1b[0m"
 }
 
-func (t ansiTheme) bold(s string) string   { return t.wrap("1", s) }
-func (t ansiTheme) dim(s string) string    { return t.wrap("2", s) }
-func (t ansiTheme) cyan(s string) string   { return t.wrap("36", s) }
-func (t ansiTheme) green(s string) string  { return t.wrap("32", s) }
-func (t ansiTheme) yellow(s string) string { return t.wrap("33", s) }
-func (t ansiTheme) red(s string) string    { return t.wrap("31", s) }
-func (t ansiTheme) purple(s string) string { return t.wrap("35", s) }
+func (t ansiTheme) bold(s string) string      { return t.wrap("1", s) }
+func (t ansiTheme) dim(s string) string       { return t.wrap("2", s) }
+func (t ansiTheme) cyan(s string) string      { return t.wrap("36", s) }
+func (t ansiTheme) green(s string) string     { return t.wrap("32", s) }
+func (t ansiTheme) yellow(s string) string    { return t.wrap("33", s) }
+func (t ansiTheme) red(s string) string       { return t.wrap("31", s) }
+func (t ansiTheme) violet(s string) string    { return t.wrap("38;5;141", s) }
+func (t ansiTheme) slate(s string) string     { return t.wrap("38;5;244", s) }
+func (t ansiTheme) borderCol(s string) string { return t.wrap("38;5;239", s) }
+func (t ansiTheme) userBg(s string) string    { return t.wrap("38;5;255;48;5;236", s) }
 
-func renderAssistantText(t ansiTheme, text string) string {
+func renderHeader(t ansiTheme, modelLabel string) {
+	if t.enabled {
+		fmt.Print("\x1b[2J\x1b[H")
+	}
+	bw := t.boxWidth()
+	inner := bw - 2
+	top := "╭" + strings.Repeat("─", inner) + "╮"
+	bot := "╰" + strings.Repeat("─", inner) + "╯"
+
+	leftPlain := fmt.Sprintf(" ◆ GRAIN   %s", modelLabel)
+	rightPlain := "● Ready "
+	pad := inner - len([]rune(leftPlain)) - len([]rune(rightPlain))
+	if pad < 2 {
+		pad = 2
+	}
+
+	fmt.Println(t.borderCol(top))
+	fmt.Printf("%s %s   %s%s%s %s\n",
+		t.borderCol("│"),
+		t.bold(t.violet("◆ GRAIN")),
+		t.slate(modelLabel),
+		strings.Repeat(" ", pad),
+		t.green("●")+" "+t.slate("Ready"),
+		t.borderCol("│"),
+	)
+	fmt.Println(t.borderCol(bot))
+	fmt.Println()
+	fmt.Println("  " + t.bold("How can I help you today?"))
+	fmt.Println("  " + t.slate("Type a message to chat, or /help for commands."))
+	fmt.Println()
+}
+
+func renderUserMessage(t ansiTheme, text string) {
+	fmt.Printf("  %s\n", t.bold(t.cyan("You")))
+	for _, line := range strings.Split(text, "\n") {
+		fmt.Printf("  %s %s\n", t.borderCol("│"), t.userBg(" "+line+" "))
+	}
+	fmt.Println()
+}
+
+func renderAssistantHeader(t ansiTheme) {
+	fmt.Printf("  %s\n", t.bold(t.violet("◆ GRAIN")))
+}
+
+func renderAssistantBody(t ansiTheme, text string) {
 	lines := strings.Split(text, "\n")
-	var out []string
 	inCode := false
+	bw := t.boxWidth() - 6
+	if bw < 40 {
+		bw = 40
+	}
 	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
 		if strings.HasPrefix(trimmed, "```") {
@@ -55,68 +142,128 @@ func renderAssistantText(t ansiTheme, text string) string {
 				if lang == "" {
 					lang = "code"
 				}
-				out = append(out, t.dim("  ┌─ "+lang))
+				dashCount := bw - len(lang) - 4
+				if dashCount < 4 {
+					dashCount = 4
+				}
+				fmt.Printf("  %s\n", t.borderCol("╭─ "+lang+" "+strings.Repeat("─", dashCount)))
 			} else {
-				out = append(out, t.dim("  └─"))
+				fmt.Printf("  %s\n", t.borderCol("╰"+strings.Repeat("─", bw)))
 			}
 			continue
 		}
 		if inCode {
-			out = append(out, t.dim("  │ ")+t.cyan(line))
+			fmt.Printf("  %s %s\n", t.borderCol("│"), t.cyan(line))
 			continue
 		}
-		if strings.HasPrefix(line, "[Verified]") {
-			rest := strings.TrimPrefix(line, "[Verified]")
-			out = append(out, "  "+t.green("✓ Verified")+rest)
-			continue
-		}
-		out = append(out, "  "+line)
+		fmt.Printf("  %s\n", line)
 	}
-	return strings.Join(out, "\n")
+	fmt.Println()
 }
 
-func printBanner(t ansiTheme, modelLabel, gpuLabel string) {
-	border := t.dim("──────────────────────────────────────────────────────────────────")
-	fmt.Println(border)
-	fmt.Printf("  %s %s  %s  %s\n",
-		t.bold(t.purple("◆ GRAIN")),
-		t.dim(rpc.VersionSerial),
-		t.cyan(modelLabel),
-		t.green(gpuLabel),
-	)
-	fmt.Println(t.dim("  Type a message, or /help for slash commands (/metal, /1p, /ingest, /prove, /reset)"))
-	fmt.Println(border)
+// thinkingSpinner displays an animated industry-standard "⠋ Thinking... (0.4s)" line
+// until Stop() is called (e.g. when the first streamed delta or final response arrives).
+type thinkingSpinner struct {
+	theme   ansiTheme
+	stopCh  chan struct{}
+	doneCh  chan struct{}
+	once    sync.Once
+	started time.Time
+}
+
+func startThinking(t ansiTheme) *thinkingSpinner {
+	s := &thinkingSpinner{
+		theme:   t,
+		stopCh:  make(chan struct{}),
+		doneCh:  make(chan struct{}),
+		started: time.Now(),
+	}
+	if !t.enabled {
+		close(s.doneCh)
+		return s
+	}
+	frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
+	go func() {
+		defer close(s.doneCh)
+		ticker := time.NewTicker(80 * time.Millisecond)
+		defer ticker.Stop()
+		i := 0
+		for {
+			elapsed := time.Since(s.started).Seconds()
+			fmt.Printf("\r  %s %s %s\x1b[K",
+				t.violet(frames[i%len(frames)]),
+				t.slate("Thinking…"),
+				t.dim(fmt.Sprintf("(%.1fs)", elapsed)),
+			)
+			i++
+			select {
+			case <-s.stopCh:
+				fmt.Print("\r\x1b[K")
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
+	return s
+}
+
+func (s *thinkingSpinner) Stop() {
+	s.once.Do(func() {
+		close(s.stopCh)
+	})
+	<-s.doneCh
+}
+
+func promptComposer(t ansiTheme, scanner *bufio.Scanner) (string, bool, error) {
+	bw := t.boxWidth()
+	inner := bw - 2
+	if t.enabled {
+		fmt.Println(t.borderCol("╭" + strings.Repeat("─", inner) + "╮"))
+		fmt.Printf("%s %s ", t.borderCol("│"), t.bold(t.violet("❯")))
+		// Draw bottom hint below cursor and move cursor back up onto input line
+		fmt.Printf("\n%s\n  %s\x1b[2A\x1b[5G",
+			t.borderCol("╰"+strings.Repeat("─", inner)+"╯"),
+			t.dim("Enter send · /new reset · /ingest <note> · /help · /exit"),
+		)
+	} else {
+		fmt.Print("❯ ")
+	}
+
+	if !scanner.Scan() {
+		if t.enabled {
+			fmt.Print("\n\n")
+		}
+		return "", false, scanner.Err()
+	}
+	line := strings.TrimSpace(scanner.Text())
+	if t.enabled {
+		// Clear the 4-line composer box cleanly so conversation stays clean like a chat app
+		fmt.Print("\x1b[1A\r\x1b[J")
+	}
+	return line, true, nil
 }
 
 func printSlashHelp(t ansiTheme) {
-	fmt.Println()
-	fmt.Println(t.bold("  Slash Commands"))
+	fmt.Println("  " + t.bold("Commands"))
 	cmds := [][2]string{
-		{"/help", "Show this command reference"},
-		{"/status", "Show loaded model, KV cache, and Metal Q4 GPU status"},
-		{"/metal [n]", "Run live Apple Silicon Metal Q4 inference bench (default 100 tok)"},
-		{"/1p [n]", "Run live 1.07P GPU atlas query bench (default 1000 queries)"},
-		{"/ingest <text>", "Index a document/fact into live FM-Index search"},
-		{"/search <query>", "Query live FM-Index memory"},
-		{"/prove", "Run E-Graph algebraic proof synthesis"},
-		{"/premise <goal>", "Retrieve top Lean 4 premises via OT-Boxcar"},
-		{"/multihop [k]", "Run k-hop emergent compositional reasoning (default 8)"},
-		{"/cocycle", "Verify Cech 1-cocycle multi-model gluing holonomy"},
-		{"/video [w] [h]", "Generate 0-KV Haar wavelet video frame (default 32x32)"},
-		{"/audio", "Synthesize 16kHz Constant-Q PCM16 WAV stats"},
-		{"/history", "Print current conversation turns"},
-		{"/reset", "Clear conversation history and reset core state"},
-		{"/clear", "Clear terminal screen"},
-		{"/exit", "Quit GRAIN CLI"},
+		{"/help", "Show available commands"},
+		{"/new, /reset", "Start a new conversation"},
+		{"/clear", "Clear the screen"},
+		{"/ingest <text>", "Add a note or document to local memory"},
+		{"/search <query>", "Search local memory"},
+		{"/history", "Show conversation history"},
+		{"/status", "Show connected model and daemon status"},
+		{"/exit", "Quit GRAIN"},
 	}
 	for _, c := range cmds {
-		fmt.Printf("  %-18s %s\n", t.cyan(c[0]), t.dim(c[1]))
+		fmt.Printf("  %-18s %s\n", t.cyan(c[0]), t.slate(c[1]))
 	}
+	fmt.Println()
 }
 
 func runChat(client *rpc.Client) error {
 	t := detectTheme()
-	modelLabel := "no model loaded"
+	modelLabel := "local core"
 	if raw, err := client.CallRaw("grain.health", nil); err == nil {
 		var h struct {
 			Model *string `json:"model"`
@@ -125,28 +272,18 @@ func runChat(client *rpc.Client) error {
 			modelLabel = *h.Model
 		}
 	}
-	gpuLabel := "CPU"
-	if raw, err := client.MetalStatus(); err == nil {
-		var m struct {
-			Available bool   `json:"available"`
-			Device    string `json:"device"`
-		}
-		if json.Unmarshal(raw, &m) == nil && m.Available {
-			gpuLabel = "⚡ " + m.Device + " Metal Q4"
-		}
-	}
 
-	printBanner(t, modelLabel, gpuLabel)
+	renderHeader(t, modelLabel)
 
 	scanner := bufio.NewScanner(os.Stdin)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	docSeq := 0
+
 	for {
-		fmt.Printf("\n%s ", t.bold(t.cyan("❯")))
-		if !scanner.Scan() {
-			return scanner.Err()
+		line, ok, err := promptComposer(t, scanner)
+		if !ok {
+			return err
 		}
-		line := strings.TrimSpace(scanner.Text())
 		if line == "" {
 			continue
 		}
@@ -159,233 +296,107 @@ func runChat(client *rpc.Client) error {
 
 			switch cmd {
 			case "/exit", "/quit", "/q":
-				fmt.Println(t.dim("  bye."))
+				fmt.Println("  " + t.slate("Goodbye."))
 				return nil
 			case "/help", "/?":
 				printSlashHelp(t)
 				continue
 			case "/clear":
-				if t.enabled {
-					fmt.Print("\x1b[2J\x1b[H")
+				renderHeader(t, modelLabel)
+				continue
+			case "/new", "/reset":
+				if err := client.ChatReset(); err != nil {
+					fmt.Fprintf(os.Stderr, "  %s %v\n\n", t.red("error:"), err)
+					continue
 				}
-				printBanner(t, modelLabel, gpuLabel)
+				renderHeader(t, modelLabel)
+				fmt.Println("  " + t.green("✓") + " " + t.slate("Started a new conversation.") + "\n")
 				continue
 			case "/status":
-				if raw, err := client.ModelInfo(); err == nil {
-					fmt.Println(t.dim("  model.info:"))
+				if raw, err := client.CallRaw("grain.health", nil); err == nil {
+					fmt.Println("  " + t.bold("Status"))
 					_ = printRawJSON(raw, true)
-				}
-				if raw, err := client.MetalStatus(); err == nil {
-					fmt.Println(t.dim("  metal.status:"))
-					_ = printRawJSON(raw, true)
-				}
-				continue
-			case "/metal":
-				n := 100
-				if arg != "" {
-					if v, err := strconv.Atoi(arg); err == nil && v > 0 {
-						n = v
-					}
-				}
-				raw, err := client.MetalInferQ4(n)
-				if err != nil {
-					fmt.Fprintf(os.Stderr, "%s %v\n", t.red("  error:"), err)
-					continue
-				}
-				var r struct {
-					Device       string  `json:"device"`
-					NTokens      int     `json:"n_tokens"`
-					ElapsedMs    float64 `json:"elapsed_ms"`
-					TokPerS      float64 `json:"tok_per_s"`
-					KvCacheBytes int     `json:"kv_cache_bytes"`
-				}
-				if json.Unmarshal(raw, &r) == nil {
-					fmt.Printf("  %s %s · %d tok in %.2f ms · %s · KV %d B\n",
-						t.green("⚡ Metal Q4"), r.Device, r.NTokens, r.ElapsedMs,
-						t.bold(fmt.Sprintf("%.1f tok/s", r.TokPerS)), r.KvCacheBytes)
-				} else {
-					_ = printRawJSON(raw, true)
-				}
-				continue
-			case "/1p":
-				n := 1000
-				if arg != "" {
-					if v, err := strconv.Atoi(arg); err == nil && v > 0 {
-						n = v
-					}
-				}
-				raw, err := client.MetalQuery1P(n)
-				if err != nil {
-					fmt.Fprintf(os.Stderr, "%s %v\n", t.red("  error:"), err)
-					continue
-				}
-				var r struct {
-					Device     string  `json:"device"`
-					NQueries   int     `json:"n_queries"`
-					UsPerQuery float64 `json:"us_per_query"`
-					BestExpert int     `json:"best_expert"`
-				}
-				if json.Unmarshal(raw, &r) == nil {
-					fmt.Printf("  %s %s · %d queries · %s · top expert #%d\n",
-						t.purple("◆ 1.07P Atlas"), r.Device, r.NQueries,
-						t.bold(fmt.Sprintf("%.2f µs/q", r.UsPerQuery)), r.BestExpert)
-				} else {
-					_ = printRawJSON(raw, true)
+					fmt.Println()
 				}
 				continue
 			case "/ingest":
 				if arg == "" {
-					fmt.Println(t.yellow("  usage: /ingest <text>"))
+					fmt.Println("  " + t.yellow("usage: /ingest <text>") + "\n")
 					continue
 				}
 				docSeq++
-				raw, err := client.SearchIngest(fmt.Sprintf("user-%d", docSeq), arg)
-				if err != nil {
-					fmt.Fprintf(os.Stderr, "%s %v\n", t.red("  error:"), err)
+				if _, err := client.SearchIngest(fmt.Sprintf("note-%d", docSeq), arg); err != nil {
+					fmt.Fprintf(os.Stderr, "  %s %v\n\n", t.red("error:"), err)
 					continue
 				}
-				fmt.Printf("  %s %s\n", t.green("✓ indexed"), t.dim(string(raw)))
+				fmt.Printf("  %s %s\n\n", t.green("✓ Saved to memory:"), t.slate(arg))
 				continue
 			case "/search":
 				if arg == "" {
-					fmt.Println(t.yellow("  usage: /search <query>"))
+					fmt.Println("  " + t.yellow("usage: /search <query>") + "\n")
 					continue
 				}
 				raw, err := client.SearchQuery(arg)
 				if err != nil {
-					fmt.Fprintf(os.Stderr, "%s %v\n", t.red("  error:"), err)
+					fmt.Fprintf(os.Stderr, "  %s %v\n\n", t.red("error:"), err)
 					continue
 				}
 				_ = printRawJSON(raw, true)
-				continue
-			case "/prove":
-				raw, err := client.EgraphProve(2048)
-				if err != nil {
-					fmt.Fprintf(os.Stderr, "%s %v\n", t.red("  error:"), err)
-					continue
-				}
-				_ = printRawJSON(raw, true)
-				continue
-			case "/premise":
-				if arg == "" {
-					arg = "banach contraction"
-				}
-				raw, err := client.PremiseSelect(arg, 4)
-				if err != nil {
-					fmt.Fprintf(os.Stderr, "%s %v\n", t.red("  error:"), err)
-					continue
-				}
-				_ = printRawJSON(raw, true)
-				continue
-			case "/multihop":
-				hops := 8
-				if arg != "" {
-					if v, err := strconv.Atoi(arg); err == nil && v > 0 {
-						hops = v
-					}
-				}
-				raw, err := client.MultiHopReason(hops)
-				if err != nil {
-					fmt.Fprintf(os.Stderr, "%s %v\n", t.red("  error:"), err)
-					continue
-				}
-				_ = printRawJSON(raw, true)
-				continue
-			case "/cocycle":
-				raw, err := client.CocycleVerify(8)
-				if err != nil {
-					fmt.Fprintf(os.Stderr, "%s %v\n", t.red("  error:"), err)
-					continue
-				}
-				_ = printRawJSON(raw, true)
-				continue
-			case "/video":
-				w, h := 32, 32
-				if len(fields) >= 3 {
-					if v, err := strconv.Atoi(fields[1]); err == nil {
-						w = v
-					}
-					if v, err := strconv.Atoi(fields[2]); err == nil {
-						h = v
-					}
-				}
-				raw, err := client.VideoGenerateFrame(w, h)
-				if err != nil {
-					fmt.Fprintf(os.Stderr, "%s %v\n", t.red("  error:"), err)
-					continue
-				}
-				_ = printRawJSON(raw, true)
-				continue
-			case "/audio":
-				raw, err := client.AudioSynthesize(16000, 1600)
-				if err != nil {
-					fmt.Fprintf(os.Stderr, "%s %v\n", t.red("  error:"), err)
-					continue
-				}
-				_ = printRawJSON(raw, true)
-				continue
-			case "/mode":
-				raw, err := client.ModelSetMode(arg)
-				if err != nil {
-					fmt.Fprintf(os.Stderr, "%s %v\n", t.red("  error:"), err)
-					continue
-				}
-				fmt.Printf("  %s %s\n", t.green("✓ mode"), t.dim(string(raw)))
-				continue
-			case "/prune":
-				ratio, err := strconv.ParseFloat(arg, 64)
-				if err != nil {
-					fmt.Fprintf(os.Stderr, "%s invalid ratio: %v\n", t.red("  error:"), err)
-					continue
-				}
-				raw, err := client.ModelPruneMlp(ratio)
-				if err != nil {
-					fmt.Fprintf(os.Stderr, "%s %v\n", t.red("  error:"), err)
-					continue
-				}
-				fmt.Printf("  %s %s\n", t.green("✓ pruned"), t.dim(string(raw)))
-				continue
-			case "/reset":
-				if err := client.ChatReset(); err != nil {
-					fmt.Fprintf(os.Stderr, "%s %v\n", t.red("  error:"), err)
-					continue
-				}
-				fmt.Println(t.dim("  ✓ conversation history cleared"))
+				fmt.Println()
 				continue
 			case "/history":
 				hist, err := client.ChatHistory()
 				if err != nil {
-					fmt.Fprintf(os.Stderr, "%s %v\n", t.red("  error:"), err)
+					fmt.Fprintf(os.Stderr, "  %s %v\n\n", t.red("error:"), err)
+					continue
+				}
+				if len(hist.Messages) == 0 {
+					fmt.Println("  " + t.slate("No messages yet.") + "\n")
 					continue
 				}
 				for _, m := range hist.Messages {
-					tag := t.cyan("you")
-					if m.Role != "user" {
-						tag = t.purple("grain")
+					if m.Role == "user" {
+						renderUserMessage(t, m.Content)
+					} else {
+						renderAssistantHeader(t)
+						renderAssistantBody(t, m.Content)
 					}
-					fmt.Printf("  [%s] %s\n", tag, m.Content)
 				}
 				continue
 			default:
-				fmt.Printf("  %s unknown command %q (try /help)\n", t.yellow("!"), cmd)
+				fmt.Printf("  %s unknown command %q (type /help)\n\n", t.yellow("!"), cmd)
 				continue
 			}
 		}
 
-		t0 := time.Now()
-		res, err := client.ChatSend(line)
-		elapsedMs := float64(time.Since(t0).Microseconds()) / 1000.0
+		// Render user bubble + assistant header + animated Thinking spinner
+		renderUserMessage(t, line)
+		renderAssistantHeader(t)
+		spinner := startThinking(t)
+
+		streamedAny := false
+		var streamedBuf strings.Builder
+		res, err := client.ChatStream(line, func(delta string) {
+			if !streamedAny {
+				spinner.Stop()
+				streamedAny = true
+				fmt.Print("  ")
+			}
+			formatted := strings.ReplaceAll(delta, "\n", "\n  ")
+			fmt.Print(formatted)
+			streamedBuf.WriteString(delta)
+		})
+		spinner.Stop()
+
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "%s %v\n", t.red("  error:"), err)
+			fmt.Fprintf(os.Stderr, "  %s %v\n\n", t.red("error:"), err)
 			continue
 		}
-		fmt.Println()
-		fmt.Println(renderAssistantText(t, res.Reply.Content))
-		meta := fmt.Sprintf("  %.1fms · KV %d B", elapsedMs, res.KvCacheBytes)
-		if res.Dynamics != nil {
-			meta += fmt.Sprintf(" · H¹ %.3f · FM hits %d · patches %d",
-				res.Dynamics.H1Obstruction, res.Dynamics.RetrievalHits, res.Dynamics.PatchCount)
+
+		if streamedAny {
+			fmt.Print("\n\n")
+		} else {
+			renderAssistantBody(t, res.Reply.Content)
 		}
-		fmt.Println(t.dim(meta))
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"net"
+	"strings"
 	"testing"
 )
 
@@ -34,6 +35,25 @@ func TestClientRoundTrip(t *testing.T) {
 						"history_len": 2,
 					},
 				})
+			case "chat.stream":
+				_ = w.Encode(map[string]any{
+					"jsonrpc": "2.0",
+					"method":  "chat.delta",
+					"params":  map[string]string{"delta": "hel"},
+				})
+				_ = w.Encode(map[string]any{
+					"jsonrpc": "2.0",
+					"method":  "chat.delta",
+					"params":  map[string]string{"delta": "lo"},
+				})
+				_ = w.Encode(map[string]any{
+					"jsonrpc": "2.0",
+					"id":      req.ID,
+					"result": map[string]any{
+						"reply":       map[string]string{"role": "assistant", "content": "hello"},
+						"history_len": 2,
+					},
+				})
 			case "chat.reset":
 				_ = w.Encode(map[string]any{
 					"jsonrpc": "2.0",
@@ -52,6 +72,18 @@ func TestClientRoundTrip(t *testing.T) {
 	if res.Reply.Content != "ok" || res.HistoryLen != 2 {
 		t.Fatalf("unexpected ChatSend result: %+v", res)
 	}
+
+	var streamed strings.Builder
+	sres, err := client.ChatStream("hi", func(d string) {
+		streamed.WriteString(d)
+	})
+	if err != nil {
+		t.Fatalf("ChatStream failed: %v", err)
+	}
+	if streamed.String() != "hello" || sres.Reply.Content != "hello" {
+		t.Fatalf("unexpected ChatStream result: streamed=%q final=%q", streamed.String(), sres.Reply.Content)
+	}
+
 	if err := client.ChatReset(); err != nil {
 		t.Fatalf("ChatReset failed: %v", err)
 	}
