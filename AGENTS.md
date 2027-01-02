@@ -40,7 +40,14 @@
     Keep the formulation self-contained and abstract (omit secrets, customer data, and unnecessary proprietary internals), and cite the issue URL in your reply or PR. If `gh issue create` is refused (some cloud agent sessions allow only the REST API), send the same title and body with `gh api repos/{owner}/{repo}/issues -f title="<title>" -F body=@-`. If no issue can be created, include the formatted entry and command in your reply or PR instead of a repo file.
 <!-- END lim_agent -->
 
+## 4-Repo Boundaries
+
+- `grain-app` (public): Desktop UI.
+- `grain-cli` (public): CLI & orchestration.
+- `grain-engine` (public): Inference runtime & serving daemon (no training, core research, or model proofs).
+- `grain-model` (private): Model research, formal proofs, Kill-Tests, and training (no serving daemon or UI).
+
 ## Versioning
 
-- Version CLI releases and wire protocols with 4-digit zero-padded serials starting at `0000` (`grain-cli-0000`, `grain-cli-0001`, ..., `grain-rpc/0000`), matching `grain-cog`.
+- Version CLI releases and wire protocols with 4-digit zero-padded serials starting at `0000` (`grain-cli-0000`, `grain-cli-0001`, ..., `grain-rpc/0000`), matching `grain-engine`.
 - Keep the Go CLI strictly zero-external-dependency (standard library only) and all Lean 4 proofs `0 sorryAx` with zero external Lean packages.
