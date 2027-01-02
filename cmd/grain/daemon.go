@@ -42,6 +42,8 @@ func findGraindBinary(explicit string) (string, error) {
 	candidates := []string{
 		"./target/release/graind",
 		"./target/debug/graind",
+		"../grain-engine/target/release/graind",
+		"../grain-engine/target/debug/graind",
 		"../grain-cog/target/release/graind",
 		"../grain-cog/target/debug/graind",
 		"../grain-ai/target/release/graind",
@@ -50,6 +52,8 @@ func findGraindBinary(explicit string) (string, error) {
 	}
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
 		candidates = append(candidates,
+			filepath.Join(home, "grain-engine", "target", "release", "graind"),
+			filepath.Join(home, "grain-engine", "target", "debug", "graind"),
 			filepath.Join(home, "grain-cog", "target", "release", "graind"),
 			filepath.Join(home, "grain-cog", "target", "debug", "graind"),
 			filepath.Join(home, ".local", "bin", "graind"),
@@ -59,6 +63,8 @@ func findGraindBinary(explicit string) (string, error) {
 		dir := filepath.Dir(exe)
 		candidates = append(candidates,
 			filepath.Join(dir, "graind"),
+			filepath.Join(dir, "..", "..", "grain-engine", "target", "release", "graind"),
+			filepath.Join(dir, "..", "..", "grain-engine", "target", "debug", "graind"),
 			filepath.Join(dir, "..", "..", "grain-cog", "target", "release", "graind"),
 			filepath.Join(dir, "..", "..", "grain-cog", "target", "debug", "graind"),
 			filepath.Join(dir, "..", "..", "grain-ai", "target", "release", "graind"),
@@ -70,7 +76,7 @@ func findGraindBinary(explicit string) (string, error) {
 			return c, nil
 		}
 	}
-	return "", fmt.Errorf("graind binary not found (pass --graind PATH, set GRAIND_BIN, or build ../grain-cog)")
+	return "", fmt.Errorf("graind binary not found (pass --graind PATH, set GRAIND_BIN, or build ../grain-engine)")
 }
 
 func connect(socketPath, tcpAddr, graindBin string, useSocket bool) (*rpc.Client, error) {
